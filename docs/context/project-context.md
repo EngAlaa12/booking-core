@@ -40,8 +40,8 @@ tracks project state and handover rather than replacing those instructions.
 Source: [`docs/context/p0-brief.md`](p0-brief.md) (Markdown copy of the
 kickoff brief, committed to the repository).
 
-- Proposed ownership (still subject to architecture discussion): account-service
-  owns users/account lifecycle; transaction-service owns ledger, balances,
+- Ownership (accepted in ADR-0001): account-service owns users/account
+  lifecycle; transaction-service owns ledger, balances, system/cash accounts,
   idempotency and outbox; notification-service owns delivery/deduplication.
 - Balanced, append-only debit/credit entries from P0; balance derived from ledger.
 - No floating-point money; one currency per transaction in P0.
@@ -74,17 +74,18 @@ Source inspection only; tests and application startup were not run for this revi
   application build definitions in the current Compose file. Redis is not present.
 - Postgres host port is **54322**, container port 5432. Initialization creates
   separate databases and owner roles for the three services.
-- No existing ADR directory or GitHub Actions workflow was found in this review.
+- ADRs live in `docs/adr/` (added 2026-12-03). No GitHub Actions workflow yet.
 
 ## Questions to revisit before the relevant increment
 
-- Resolve proposed service boundaries, account validation and concurrent status
-  changes before ledger implementation.
+- Design concurrent status changes (close/freeze) against in-flight postings
+  before ledger implementation (see ADR-0002 consequences).
 - Decide gateway/service token validation and identity trust boundary.
 - Decide money representation, ledger locking and balance-read consistency.
-- Decide polling outbox versus CDC; database topology; event contracts;
-  idempotency scope/request hash/replay behavior; integration versus E2E tests.
-- Align the brief's response envelope with current direct DTO/error responses.
+- Decide polling outbox versus CDC; event contracts; idempotency scope/request
+  hash/replay behavior; integration versus E2E tests.
+- Decide routing for `GET /accounts/{id}/balance` (data owned by
+  transaction-service) before B3.
 - Registration's existence check does not handle a concurrent unique-index
   violation as a domain conflict; review this behavior with a concurrency test.
 - Review issuer validation, key ID stability across restarts, invalid/expired
@@ -99,6 +100,28 @@ Source inspection only; tests and application startup were not run for this revi
   consistent feature/responsibility structure, pragmatic design patterns,
   meaningful tests, current documentation and staff-level architectural review.
   Apply these throughout each agreed increment without implementing future scope.
+- 2026-12-03: [ADR-0001](../adr/0001-service-boundaries.md): three services
+  plus a gateway in one Maven repository, one database per service;
+  system/cash accounts are ledger-only accounts in transaction-service.
+- 2026-12-03: [ADR-0002](../adr/0002-account-validation.md): in P0,
+  transaction-service validates accounts by calling account-service
+  synchronously through a Resilience4j circuit breaker and fails closed;
+  an event-fed projection follows in P1.
+- 2026-12-03: [ADR-0003](../adr/0003-api-errors.md): plain DTOs on success;
+  errors as RFC 9457 `ProblemDetail`; no `success`/`data` wrapper.
+- 2026-12-03: Stage 2 scope is B1 (create account) and B2 (list own accounts,
+  get account details) only, with these defaults:
+  - One fixed currency per account, set at creation (the allowed list is still
+    to be decided).
+  - UUID identifiers.
+  - Another user's account returns 404.
+  - No roles yet (A3 deferred).
+  - Optimistic locking with `@Version` on the account.
+  - CLOSED is a final status.
+  - Creating an account requires an ACTIVE user.
+
+  Deferred: idempotency (including on `POST /accounts`) to Stage 3; B3
+  (balance) and B4 (close) until after the ledger exists.
 
 ## Agreed workflow
 
@@ -123,15 +146,28 @@ Keep suggested work clearly separate from approved work.
 
 ## Session handover
 
-Current stage: Stage 1 built; user will resume Stage 2 later. No next-stage
-implementation is authorized by this context note. Start future sessions by
+Current stage: Stage 1 built. On 2026-12-03 the following were approved as
+separate commits: housekeeping (done), ADRs 0001–0003 with Stage 2 scope (this
+change), CI, the ProblemDetail migration and the registration race fix. Stage 2
+code is not yet authorized. No next-stage implementation is authorized by this
+context note. Start future sessions by
 reading this file, the README and relevant code; record accepted decisions as
 ADRs and update the observed baseline after completed increments.
 
-Latest completed work (2026-11-08): reviewed the kickoff brief and Stage 1 source,
-created this context record, and added root `AGENTS.md` with the agreed workflow.
-Then confirmed retaining the current Spring versions and expanded the instructions
-for code quality, structure, tests, documentation and architectural judgment.
-This was documentation-only work; no application tests were run. Next suggested
-session: discuss Stage 2 accounts scope and its acceptance criteria. That
-implementation has not yet been requested.
+Latest completed work (2026-12-03):
+- Audited the baseline (`docs/audit/2026-12-03-baseline-audit.md`).
+- Fixed the Postgres port and doc paths.
+- Added AGENTS.md rules.
+- Recorded ADRs 0001–0003 and the Stage 2 scope.
+
+All of this was documentation and config only; no application tests were run.
+
+Next approved steps, in order:
+1. CI workflow.
+2. ProblemDetail migration.
+3. Registration race fix, test first.
+
+Stage 2 implementation has not yet been requested.
+
+Earlier (2026-11-08): reviewed the brief and Stage 1 source, created this
+record and `AGENTS.md`, and confirmed the Spring versions.
