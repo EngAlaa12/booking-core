@@ -75,7 +75,7 @@ This starts:
 
 | Service | Purpose | Where to check it |
 |---|---|---|
-| Postgres 17 | Database for all services (`account_db`, `txn_db`, `notification_db`) | `localhost:5432` |
+| Postgres 17 | Database for all services (`account_db`, `txn_db`, `notification_db`) | `localhost:54322` |
 | Kafka | Event bus (not used by Stage 1 yet, started for parity with later stages) | `localhost:9092` |
 | Mailpit | Fake SMTP server + web UI for viewing "sent" emails (not used yet) | http://localhost:8025 |
 
@@ -192,7 +192,7 @@ database).
 
 | Variable | Default | Notes |
 |---|---|---|
-| `DB_URL` | `jdbc:postgresql://localhost:5432/account_db` | Matches `docker-compose.yml` |
+| `DB_URL` | `jdbc:postgresql://localhost:54322/account_db` | Matches `docker-compose.yml` |
 | `DB_USERNAME` | `account` | |
 | `DB_PASSWORD` | `account` | |
 | `SERVER_PORT` | `8081` | |
@@ -226,7 +226,7 @@ stack above).
 | `Failed to connect to the docker API` during build/tests | Docker isn't running | Start Docker Desktop/OrbStack, wait for it to finish starting, retry |
 | `Failed to determine a suitable driver class` when running (not testing) the app | No reachable Postgres at `DB_URL` | Run `docker compose up -d` first |
 | Build fails with Java version errors | Wrong JDK active | `java -version` must report 21; set `JAVA_HOME` accordingly |
-| Port `8081` / `5432` / `9092` / `8025` already in use | Another process is using the port | Stop the other process, or change `SERVER_PORT` / edit `docker-compose.yml` |
+| Port `8081` / `54322` / `9092` / `8025` already in use | Another process is using the port | Stop the other process, or change `SERVER_PORT` / edit `docker-compose.yml` |
 | A previously issued token is now rejected after a restart | Ephemeral JWT key regenerated on startup | Expected in dev; log in again, or configure `JWT_PRIVATE_KEY_LOCATION`/`JWT_PUBLIC_KEY_LOCATION` for a stable key |
 
 ## Project status

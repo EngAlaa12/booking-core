@@ -37,8 +37,8 @@ tracks project state and handover rather than replacing those instructions.
 
 ## Brief and domain constraints
 
-Source: `C:/Users/ElienAlaa/Downloads/P0 Banking Core — Project Brief & Kickoff Pack.docx`.
-The source file is external to the repository and may be unavailable elsewhere.
+Source: [`docs/context/p0-brief.md`](p0-brief.md) (Markdown copy of the
+kickoff brief, committed to the repository).
 
 - Proposed ownership (still subject to architecture discussion): account-service
   owns users/account lifecycle; transaction-service owns ledger, balances,
@@ -85,7 +85,6 @@ Source inspection only; tests and application startup were not run for this revi
 - Decide polling outbox versus CDC; database topology; event contracts;
   idempotency scope/request hash/replay behavior; integration versus E2E tests.
 - Align the brief's response envelope with current direct DTO/error responses.
-- README's database port is stale (5432 versus Compose 54322).
 - Registration's existence check does not handle a concurrent unique-index
   violation as a domain conflict; review this behavior with a concurrency test.
 - Review issuer validation, key ID stability across restarts, invalid/expired

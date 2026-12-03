@@ -33,3 +33,9 @@ account-service/keys/
 
 ### VS Code ###
 .vscode/
+
+### macOS ###
+.DS_Store
+
+### Local reference material (not for the repo) ###
+docs/context/project_guide_v1.md
