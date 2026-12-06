@@ -211,3 +211,50 @@ Use `saveAndFlush` if you need to catch the violation inside the service.
    - Assert on invariants: exactly one success, the rest conflicts, no 500s.
    - Run against a real database, and widen the race window naturally (here,
      the slow BCrypt hash does it).
+
+---
+
+## 6. Problem Details (RFC 9457) and one error path
+
+**Concept.** RFC 9457 defines a standard JSON error body served as
+`application/problem+json`: `type`, `title`, `status`, `detail` and
+`instance`, plus optional extra members.
+- Spring's `ProblemDetail` models it.
+- Extending `ResponseEntityExceptionHandler` makes Spring MVC's own exceptions
+  (malformed JSON, wrong method, unknown path) produce correct problem
+  responses too.
+- Security filters run *before* Spring MVC, so their 401s and 403s are passed
+  to the `HandlerExceptionResolver`, giving one error format for the whole API.
+- In this code: `common/error/GlobalExceptionHandler.java`,
+  `RestAuthenticationEntryPoint.java` and `RestAccessDeniedHandler.java`.
+
+**Scenario.** A client sends a truncated JSON body.
+- With only a catch-all `@ExceptionHandler(Exception.class)`, the framework's
+  "unreadable message" exception lands there and becomes a **500**.
+- The client then retries a request that can never succeed, and the server
+  pages someone for a client bug.
+- With `ResponseEntityExceptionHandler`, it is a **400** with a clear problem
+  body.
+
+**Mistake to avoid.** Assuming one configured entry point covers every 401.
+- In Spring Security, `oauth2ResourceServer()` has its *own* entry point for
+  invalid bearer tokens.
+- Unless you set it explicitly, a bad token gets a different (often empty)
+  401 than a missing token.
+- Test both the "no token" and "bad token" cases, and assert the body and
+  content type, not just the status.
+
+**Interview questions**
+1. *Why standardise errors on RFC 9457 instead of a custom envelope?*
+   Clients and tools already understand it, HTTP status stays the source of
+   truth, and `type` gives machine-readable error codes without inventing a
+   schema.
+2. *Why can't `@RestControllerAdvice` handle Spring Security exceptions by
+   itself?*
+   Security runs as servlet filters before `DispatcherServlet`, so MVC never
+   sees those exceptions. You either write the response in the entry point
+   or delegate to the `HandlerExceptionResolver`.
+3. *What must a 500 response never contain, and why?*
+   Exception messages, stack traces or SQL. They leak internals (table names,
+   library versions) that help attackers. Log the details server-side with a
+   correlation ID instead.

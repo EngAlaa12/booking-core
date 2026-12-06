@@ -152,23 +152,28 @@ curl -i http://localhost:8081/.well-known/jwks.json
 
 | Method | Path | Auth required | Success | Failure cases |
 |---|---|---|---|---|
-| `POST` | `/api/v1/auth/register` | No | `201 Created` | `400` invalid email/password, `409` email already registered |
+| `POST` | `/api/v1/auth/register` | No | `201 Created` | `400` invalid email/password or malformed JSON, `409` email already registered |
 | `POST` | `/api/v1/auth/login` | No | `200 OK` + access token | `401` wrong password or unknown email |
 | `GET` | `/api/v1/auth/me` | Yes (Bearer token) | `200 OK` + profile | `401` missing/invalid/expired token |
 | `GET` | `/.well-known/jwks.json` | No | `200 OK` + public key set | — |
 | `GET` | `/actuator/health` | No | `200 OK` | — |
 
-Every error response has this shape:
+Every error response is an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)
+problem detail with `Content-Type: application/problem+json`
+(see [ADR-0003](docs/adr/0003-api-errors.md)):
 
 ```json
 {
-  "timestamp": "2026-11-01T12:00:00Z",
+  "type": "about:blank",
+  "title": "Invalid credentials",
   "status": 401,
-  "error": "Unauthorized",
-  "message": "Invalid email or password",
-  "path": "/api/v1/auth/login"
+  "detail": "Invalid email or password",
+  "instance": "/api/v1/auth/login"
 }
 ```
+
+Validation failures (`400`) add an `errors` array of `{field, message}`; the
+rejected values are never echoed back.
 
 ## Running on a second machine (for QA)
 

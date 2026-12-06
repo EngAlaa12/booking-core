@@ -3,7 +3,8 @@ package com.alaa.banking.accountservice.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.alaa.banking.accountservice.TestcontainersConfiguration;
-import com.alaa.banking.accountservice.common.error.ApiErrorResponse;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,7 +15,9 @@ import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRe
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
 @Import(TestcontainersConfiguration.class)
@@ -45,20 +48,36 @@ class AuthControllerTest {
         RegisterRequest request = new RegisterRequest(email, "s3cret-password");
         restTemplate.postForEntity("/api/v1/auth/register", request, UserResponse.class);
 
-        ResponseEntity<ApiErrorResponse> response = restTemplate.postForEntity(
-                "/api/v1/auth/register", request, ApiErrorResponse.class);
+        ResponseEntity<Map> response = restTemplate.postForEntity(
+                "/api/v1/auth/register", request, Map.class);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertProblem(response, HttpStatus.CONFLICT, "/api/v1/auth/register");
     }
 
     @Test
     void registerWithInvalidPayloadReturnsBadRequest() {
         RegisterRequest request = new RegisterRequest("not-an-email", "short");
 
-        ResponseEntity<ApiErrorResponse> response = restTemplate.postForEntity(
-                "/api/v1/auth/register", request, ApiErrorResponse.class);
+        ResponseEntity<Map> response = restTemplate.postForEntity(
+                "/api/v1/auth/register", request, Map.class);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertProblem(response, HttpStatus.BAD_REQUEST, "/api/v1/auth/register");
+        assertThat((List<Map<String, Object>>) response.getBody().get("errors"))
+                .extracting(error -> error.get("field"))
+                .containsExactlyInAnyOrder("email", "password");
+        // Field errors carry messages only, never the rejected values (e.g. passwords).
+        assertThat(response.getBody().toString()).doesNotContain("short");
+    }
+
+    @Test
+    void shouldReturnBadRequestProblemWhenBodyIsMalformedJson() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        ResponseEntity<Map> response = restTemplate.postForEntity(
+                "/api/v1/auth/register", new HttpEntity<>("{not json", headers), Map.class);
+
+        assertProblem(response, HttpStatus.BAD_REQUEST, "/api/v1/auth/register");
     }
 
     @Test
@@ -82,26 +101,26 @@ class AuthControllerTest {
         String email = uniqueEmail();
         restTemplate.postForEntity("/api/v1/auth/register", new RegisterRequest(email, "s3cret-password"), UserResponse.class);
 
-        ResponseEntity<ApiErrorResponse> response = restTemplate.postForEntity(
-                "/api/v1/auth/login", new LoginRequest(email, "wrong-password"), ApiErrorResponse.class);
+        ResponseEntity<Map> response = restTemplate.postForEntity(
+                "/api/v1/auth/login", new LoginRequest(email, "wrong-password"), Map.class);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertProblem(response, HttpStatus.UNAUTHORIZED, "/api/v1/auth/login");
     }
 
     @Test
     void loginWithUnknownEmailReturnsUnauthorized() {
-        ResponseEntity<ApiErrorResponse> response = restTemplate.postForEntity(
-                "/api/v1/auth/login", new LoginRequest(uniqueEmail(), "whatever-password"), ApiErrorResponse.class);
+        ResponseEntity<Map> response = restTemplate.postForEntity(
+                "/api/v1/auth/login", new LoginRequest(uniqueEmail(), "whatever-password"), Map.class);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertProblem(response, HttpStatus.UNAUTHORIZED, "/api/v1/auth/login");
     }
 
     @Test
     void protectedEndpointRejectsRequestWithoutToken() {
-        ResponseEntity<ApiErrorResponse> response = restTemplate.getForEntity(
-                "/api/v1/auth/me", ApiErrorResponse.class);
+        ResponseEntity<Map> response = restTemplate.getForEntity(
+                "/api/v1/auth/me", Map.class);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertProblem(response, HttpStatus.UNAUTHORIZED, "/api/v1/auth/me");
     }
 
     @Test
@@ -116,7 +135,7 @@ class AuthControllerTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(login.accessToken());
         ResponseEntity<UserResponse> response = restTemplate.exchange(
-                "/api/v1/auth/me", org.springframework.http.HttpMethod.GET,
+                "/api/v1/auth/me", HttpMethod.GET,
                 new HttpEntity<>(headers), UserResponse.class);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -128,11 +147,11 @@ class AuthControllerTest {
     void protectedEndpointRejectsInvalidToken() {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth("not-a-real-token");
-        ResponseEntity<ApiErrorResponse> response = restTemplate.exchange(
-                "/api/v1/auth/me", org.springframework.http.HttpMethod.GET,
-                new HttpEntity<>(headers), ApiErrorResponse.class);
+        ResponseEntity<Map> response = restTemplate.exchange(
+                "/api/v1/auth/me", HttpMethod.GET,
+                new HttpEntity<>(headers), Map.class);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertProblem(response, HttpStatus.UNAUTHORIZED, "/api/v1/auth/me");
     }
 
     @Test
@@ -141,6 +160,18 @@ class AuthControllerTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).contains("\"keys\"");
+    }
+
+    /** Asserts an RFC 9457 problem response: media type, status, title and instance. */
+    private void assertProblem(ResponseEntity<Map> response, HttpStatus status, String path) {
+        assertThat(response.getStatusCode()).isEqualTo(status);
+        assertThat(response.getHeaders().getContentType())
+                .isNotNull()
+                .satisfies(type -> assertThat(type.isCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)).isTrue());
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().get("status")).isEqualTo(status.value());
+        assertThat(response.getBody().get("title")).isNotNull();
+        assertThat(response.getBody().get("instance")).isEqualTo(path);
     }
 
     private String uniqueEmail() {

@@ -174,10 +174,14 @@ Then (2026-12-06):
 Local `./mvnw -B verify` passed: 14/14 tests across 4 modules. The first CI
 run happens on the next push.
 
-Next approved steps, in order:
-1. ProblemDetail migration, updating the Postman collection tests in the same
-   commit.
-2. Registration race fix, test first.
+Then: errors migrated to RFC 9457 ProblemDetail on branch
+`feature/problem-detail-errors` (awaiting review and merge). This also fixed
+malformed JSON returning 500 and invalid tokens returning an empty 401.
+
+Workflow from here: each change goes on its own branch (`feature/*`, `fix/*`)
+off `dev`. Alaa reviews and merges.
+
+Next approved step: registration race fix, test first.
 
 Stage 2 implementation has not yet been requested.
 
