@@ -56,7 +56,8 @@ kickoff brief, committed to the repository).
 
 ## Observed implementation baseline
 
-Source inspection only; tests and application startup were not run for this review.
+Last verified 2026-12-06 by source inspection and a local `./mvnw -B verify`
+(all modules green). Recheck before relying on it.
 
 - Maven multi-module repository, Java 21; parent currently Spring Boot **4.1.2**
   with Spring Cloud **2025.1.4**, despite the original brief specifying Boot 3.
@@ -147,10 +148,10 @@ Keep suggested work clearly separate from approved work.
 
 ## Session handover
 
-Current stage: Stage 1 built. On 2026-12-03 the following were approved as
-separate commits: housekeeping (done), ADRs 0001–0003 with Stage 2 scope (this
-change), CI, the ProblemDetail migration and the registration race fix. Stage 2
-code is not yet authorized. No next-stage implementation is authorized by this
+Current stage: Stage 1 built and hardened. The steps approved on 2026-12-03
+(housekeeping, ADRs 0001–0003 with Stage 2 scope, CI, the ProblemDetail
+migration and the registration race fix) are complete; see the completed-work
+notes below. Stage 2 code is not yet authorized. No next-stage implementation is authorized by this
 context note. Start future sessions by
 reading this file, the README and relevant code; record accepted decisions as
 ADRs and update the observed baseline after completed increments.
