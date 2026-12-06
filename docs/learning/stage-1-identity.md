@@ -265,3 +265,39 @@ releases 8 identical sign-ups through a latch. Before the fix it observed
    Exception messages, stack traces or SQL. They leak internals (table names,
    library versions) that help attackers. Log the details server-side with a
    correlation ID instead.
+
+---
+
+## 7. Thin controllers: the use case lives in a service
+
+**Concept.** A controller translates HTTP into a call, for example the JWT
+`sub` claim into a `UUID`, and returns the result. The **service** owns the
+use case: what to load, the rules (such as "a deleted user means 401"), and
+the transaction boundary (`@Transactional(readOnly = true)`). Repositories
+are used only by services.
+- In this code: `auth/AuthController.java#me` and `AuthService#currentUser`.
+
+**Scenario.** A second entry point needs the same "current user" logic, such
+as a message listener or a gRPC endpoint. If the lookup and the not-found rule
+live in the controller, they get copied, and the copies drift apart: one
+returns 401, another 404. In a service, both reuse one tested method.
+
+**Mistake to avoid.** Calling repositories from controllers "because it's
+just a findById". The rule ends up untestable without HTTP, and transactions
+end up undefined: with `open-in-view: false`, lazy loading outside a service
+transaction fails at runtime.
+
+**Interview questions**
+1. *What belongs in a controller vs a service?*
+   Controller: routing, input binding and validation, mapping to HTTP status
+   and DTOs. Service: business rules, orchestration, transaction boundaries.
+2. *Why `@Transactional(readOnly = true)` on a read?*
+   It documents intent. With Hibernate, Spring sets the flush mode to
+   `MANUAL`, which skips dirty checking
+   ([Spring Data JPA: Transactionality](https://docs.spring.io/spring-data/jpa/reference/jpa/transactions.html)),
+   and the flag is passed to the JDBC driver as a hint. It also gives lazy
+   loading a defined session.
+3. *What does `spring.jpa.open-in-view: false` change?*
+   No session is kept open while the view or response renders, so lazy
+   associations must be loaded inside the service transaction. That surfaces
+   N+1 queries and layering mistakes early.

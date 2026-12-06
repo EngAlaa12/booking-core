@@ -185,6 +185,12 @@ review and merge). A concurrency test proved 7 of 8 simultaneous duplicate
 sign-ups returned 500. They now return 409, by translating the
 `uq_users_email` violation.
 
+Follow-ups are tracked as GitHub issues in the milestone "Stage 1 - Hardening";
+check GitHub for their current state. #9 (/me via the service layer) is
+delivered by PR #16, including an integration test for "valid token, deleted
+user → 401". #17 (re-check user status on authenticated writes) came from that
+review and should be settled before Stage 2 write endpoints.
+
 All approved 2026-12-03 steps are done. Suggested next: the Stage 2 (B1 + B2)
 increment definition, following the learning protocol. Not yet requested.
 

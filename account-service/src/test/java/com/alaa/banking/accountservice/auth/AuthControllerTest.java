@@ -3,6 +3,7 @@ package com.alaa.banking.accountservice.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.alaa.banking.accountservice.TestcontainersConfiguration;
+import com.alaa.banking.accountservice.user.UserRepository;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -38,6 +39,9 @@ class AuthControllerTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private UserRepository userRepository;
 
     @Test
     void registerCreatesUserAndReturnsIt() {
@@ -198,6 +202,34 @@ class AuthControllerTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).isNotNull();
         assertThat(response.getBody().email()).isEqualTo(email);
+    }
+
+    /**
+     * A signed, unexpired token can outlive its user. The token alone proves who the caller was
+     * at login, not that the user still exists, so the lookup must fail as 401, never 200 or 500.
+     */
+    @Test
+    void shouldReturnUnauthorizedProblemWhenTokenUserNoLongerExists() {
+        String email = uniqueEmail();
+        String password = "s3cret-password";
+        UserResponse registered = restTemplate.postForEntity(
+                "/api/v1/auth/register", new RegisterRequest(email, password), UserResponse.class).getBody();
+        LoginResponse login = restTemplate.postForEntity(
+                "/api/v1/auth/login", new LoginRequest(email, password), LoginResponse.class).getBody();
+        assertThat(registered).isNotNull();
+        assertThat(login).isNotNull();
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(login.accessToken());
+        // Prove the token itself is good, so the 401 below can only come from the deletion.
+        assertThat(restTemplate.exchange("/api/v1/auth/me", HttpMethod.GET, new HttpEntity<>(headers),
+                UserResponse.class).getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        userRepository.deleteById(registered.id()); // user removed after the token was issued
+
+        ResponseEntity<Map> response = restTemplate.exchange(
+                "/api/v1/auth/me", HttpMethod.GET, new HttpEntity<>(headers), Map.class);
+
+        assertProblem(response, HttpStatus.UNAUTHORIZED, "/api/v1/auth/me");
     }
 
     @Test

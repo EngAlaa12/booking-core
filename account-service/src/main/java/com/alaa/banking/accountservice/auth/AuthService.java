@@ -8,6 +8,7 @@ import com.alaa.banking.accountservice.user.UserRepository;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
+import java.util.UUID;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,5 +39,18 @@ public class AuthService {
         IssuedToken token = tokenService.issueAccessToken(user);
         long expiresInSeconds = Duration.between(Instant.now(), token.expiresAt()).getSeconds();
         return new LoginResponse(token.accessToken(), "Bearer", expiresInSeconds);
+    }
+
+    /**
+     * Profile of the authenticated user identified by the token subject.
+     *
+     * <p>A valid token can outlive its user (e.g. the account was deleted after login), so a
+     * missing user is an authentication failure (401), not a 404 or a 500.
+     */
+    @Transactional(readOnly = true)
+    public UserResponse currentUser(UUID userId) {
+        return userRepository.findById(userId)
+                .map(UserResponse::from)
+                .orElseThrow(InvalidCredentialsException::new);
     }
 }
