@@ -45,6 +45,8 @@ proactively, explain priorities, and recommend concrete next steps within scope.
    questions when useful; keep this proportional to the task.
 7. Update affected documentation and the session handover. Record consequential
    accepted architecture decisions as ADRs, including alternatives and costs.
+8. Before proposing a PR, run the code-reviewer agent and show its findings.
+   Skip for docs-only changes.
 
 For discussion-only requests, explain and review without changing application
 code. Do not advance to another stage automatically after completing a slice.
