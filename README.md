@@ -1,5 +1,7 @@
 # Banking Core
 
+[![CI](https://github.com/EngAlaa12/booking-core/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/EngAlaa12/booking-core/actions/workflows/ci.yml)
+
 Backend-only digital banking engine built with Spring Boot 4 / Java 21. Customers
 register, open accounts, and move money; every movement is recorded as an
 immutable double-entry ledger posting that triggers an event-driven email
@@ -218,6 +220,13 @@ service, that's why.
 Tests require Docker to be running (Testcontainers starts disposable
 Postgres/Kafka instances per test run — separate from the `docker compose`
 stack above).
+
+Tests ignore your local `.env`: `account-service/src/test/resources/application.properties`
+forces an ephemeral JWT key so results are the same on every machine.
+
+**CI:** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs the same
+`./mvnw -B verify` on every push and pull request (Temurin JDK 21,
+`ubuntu-latest`).
 
 ## Troubleshooting
 

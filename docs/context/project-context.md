@@ -74,7 +74,10 @@ Source inspection only; tests and application startup were not run for this revi
   application build definitions in the current Compose file. Redis is not present.
 - Postgres host port is **54322**, container port 5432. Initialization creates
   separate databases and owner roles for the three services.
-- ADRs live in `docs/adr/` (added 2026-12-03). No GitHub Actions workflow yet.
+- ADRs live in `docs/adr/` (added 2026-12-03). GitHub Actions CI
+  (`.github/workflows/ci.yml`, added 2026-12-06) runs `./mvnw -B verify`.
+- Tests ignore the local `.env`: a test-only `application.properties` blanks the
+  JWT key locations so tests always use an ephemeral key.
 
 ## Questions to revisit before the relevant increment
 
@@ -162,10 +165,19 @@ Latest completed work (2026-12-03):
 
 All of this was documentation and config only; no application tests were run.
 
+Then (2026-12-06):
+- Committed the Postman collection (`requests/`).
+- Added the AGENTS.md learning protocol and `docs/learning/stage-1-identity.md`.
+- Isolated account-service tests from the local `.env`.
+- Added the CI workflow.
+
+Local `./mvnw -B verify` passed: 14/14 tests across 4 modules. The first CI
+run happens on the next push.
+
 Next approved steps, in order:
-1. CI workflow.
-2. ProblemDetail migration.
-3. Registration race fix, test first.
+1. ProblemDetail migration, updating the Postman collection tests in the same
+   commit.
+2. Registration race fix, test first.
 
 Stage 2 implementation has not yet been requested.
 
