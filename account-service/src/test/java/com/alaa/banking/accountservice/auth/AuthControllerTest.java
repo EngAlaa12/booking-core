@@ -121,6 +121,7 @@ class AuthControllerTest {
                 "/api/v1/auth/me", Map.class);
 
         assertProblem(response, HttpStatus.UNAUTHORIZED, "/api/v1/auth/me");
+        assertThat(response.getHeaders().getFirst(HttpHeaders.WWW_AUTHENTICATE)).startsWith("Bearer");
     }
 
     @Test
@@ -152,6 +153,9 @@ class AuthControllerTest {
                 new HttpEntity<>(headers), Map.class);
 
         assertProblem(response, HttpStatus.UNAUTHORIZED, "/api/v1/auth/me");
+        assertThat(response.getHeaders().getFirst(HttpHeaders.WWW_AUTHENTICATE))
+                .startsWith("Bearer")
+                .contains("error=\"invalid_token\"");
     }
 
     @Test
