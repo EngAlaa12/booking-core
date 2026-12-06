@@ -89,8 +89,6 @@ Source inspection only; tests and application startup were not run for this revi
   hash/replay behavior; integration versus E2E tests.
 - Decide routing for `GET /accounts/{id}/balance` (data owned by
   transaction-service) before B3.
-- Registration's existence check does not handle a concurrent unique-index
-  violation as a domain conflict; review this behavior with a concurrency test.
 - Review issuer validation, key ID stability across restarts, invalid/expired
   token coverage and UTF-8 password byte limits when revisiting identity.
 
@@ -174,14 +172,20 @@ Then (2026-12-06):
 Local `./mvnw -B verify` passed: 14/14 tests across 4 modules. The first CI
 run happens on the next push.
 
-Then: errors migrated to RFC 9457 ProblemDetail on branch
-`feature/problem-detail-errors` (awaiting review and merge). This also fixed
-malformed JSON returning 500 and invalid tokens returning an empty 401.
+Then: errors migrated to RFC 9457 ProblemDetail (PR #3, merged into `dev`).
+This also fixed malformed JSON returning 500 and invalid tokens returning an
+empty 401.
 
 Workflow from here: each change goes on its own branch (`feature/*`, `fix/*`)
 off `dev`. Alaa reviews and merges.
 
-Next approved step: registration race fix, test first.
+Then: registration race fixed on branch `fix/registration-race` (awaiting
+review and merge). A concurrency test proved 7 of 8 simultaneous duplicate
+sign-ups returned 500. They now return 409, by translating the
+`uq_users_email` violation.
+
+All approved 2026-12-03 steps are done. Suggested next: the Stage 2 (B1 + B2)
+increment definition, following the learning protocol. Not yet requested.
 
 Stage 2 implementation has not yet been requested.
 

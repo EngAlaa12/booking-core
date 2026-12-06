@@ -3,9 +3,16 @@ package com.alaa.banking.accountservice.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.alaa.banking.accountservice.TestcontainersConfiguration;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -52,6 +59,38 @@ class AuthControllerTest {
                 "/api/v1/auth/register", request, Map.class);
 
         assertProblem(response, HttpStatus.CONFLICT, "/api/v1/auth/register");
+    }
+
+    /**
+     * Concurrent sign-ups with the same email (double-click, client retry) all pass the
+     * existence check during the slow BCrypt hash, so only the database unique index decides.
+     * Exactly one must succeed and every loser must get a 409, never a 500.
+     */
+    @Test
+    void shouldReturnOneCreatedAndRestConflictWhenSameEmailRegisteredConcurrently() throws Exception {
+        int attempts = 8; // below Hikari's default pool size (10), so requests truly overlap
+        RegisterRequest request = new RegisterRequest(uniqueEmail(), "s3cret-password");
+        CountDownLatch startGate = new CountDownLatch(1);
+        List<Integer> statuses = new ArrayList<>();
+
+        try (ExecutorService pool = Executors.newFixedThreadPool(attempts)) {
+            List<Future<Integer>> results = new ArrayList<>();
+            for (int i = 0; i < attempts; i++) {
+                results.add(pool.submit(() -> {
+                    startGate.await();
+                    return restTemplate.postForEntity("/api/v1/auth/register", request, Map.class)
+                            .getStatusCode().value();
+                }));
+            }
+            startGate.countDown(); // release all requests at once
+            for (Future<Integer> result : results) {
+                statuses.add(result.get(30, TimeUnit.SECONDS));
+            }
+        }
+
+        List<Integer> expected = new ArrayList<>(Collections.nCopies(attempts - 1, 409));
+        expected.add(201);
+        assertThat(statuses).containsExactlyInAnyOrderElementsOf(expected);
     }
 
     @Test
