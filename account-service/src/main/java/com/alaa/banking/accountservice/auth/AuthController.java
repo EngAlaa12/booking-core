@@ -1,8 +1,5 @@
 package com.alaa.banking.accountservice.auth;
 
-import com.alaa.banking.accountservice.common.error.InvalidCredentialsException;
-import com.alaa.banking.accountservice.user.User;
-import com.alaa.banking.accountservice.user.UserRepository;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -21,12 +18,10 @@ public class AuthController {
 
     private final RegisterService registerService;
     private final AuthService authService;
-    private final UserRepository userRepository;
 
-    public AuthController(RegisterService registerService, AuthService authService, UserRepository userRepository) {
+    public AuthController(RegisterService registerService, AuthService authService) {
         this.registerService = registerService;
         this.authService = authService;
-        this.userRepository = userRepository;
     }
 
     @PostMapping("/register")
@@ -43,7 +38,6 @@ public class AuthController {
     @GetMapping("/me")
     public UserResponse me(@AuthenticationPrincipal Jwt jwt) {
         UUID userId = UUID.fromString(jwt.getSubject());
-        User user = userRepository.findById(userId).orElseThrow(InvalidCredentialsException::new);
-        return UserResponse.from(user);
+        return authService.currentUser(userId);
     }
 }

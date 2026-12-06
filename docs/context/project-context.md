@@ -185,6 +185,9 @@ review and merge). A concurrency test proved 7 of 8 simultaneous duplicate
 sign-ups returned 500. They now return 409, by translating the
 `uq_users_email` violation.
 
+Follow-ups are tracked as GitHub issues #5–#13 (milestone "Stage 1 - Hardening").
+#9 (/me via the service layer) is on branch `refactor/me-service-layer`.
+
 All approved 2026-12-03 steps are done. Suggested next: the Stage 2 (B1 + B2)
 increment definition, following the learning protocol. Not yet requested.
 
