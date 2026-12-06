@@ -3,9 +3,16 @@ package com.alaa.banking.accountservice.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.alaa.banking.accountservice.TestcontainersConfiguration;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -19,6 +26,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
@@ -27,6 +35,9 @@ class AuthControllerTest {
 
     @Autowired
     private TestRestTemplate restTemplate;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Test
     void registerCreatesUserAndReturnsIt() {
@@ -52,6 +63,51 @@ class AuthControllerTest {
                 "/api/v1/auth/register", request, Map.class);
 
         assertProblem(response, HttpStatus.CONFLICT, "/api/v1/auth/register");
+    }
+
+    /**
+     * Concurrent sign-ups with the same email (double-click, client retry) all pass the
+     * existence check during the slow BCrypt hash, so only the database unique index decides.
+     * Exactly one must succeed, every loser must get a 409 problem (never a 500), and exactly
+     * one row may be stored.
+     */
+    @Test
+    void shouldReturnOneCreatedAndRestConflictWhenSameEmailRegisteredConcurrently() throws Exception {
+        int attempts = 8; // below Hikari's default pool size (10), so requests truly overlap
+        String email = uniqueEmail();
+        RegisterRequest request = new RegisterRequest(email, "s3cret-password");
+        CountDownLatch startGate = new CountDownLatch(1);
+        List<ResponseEntity<Map>> responses = new ArrayList<>();
+
+        // Not try-with-resources: close() waits for every task, so a hung request would block
+        // the test past its timeout. shutdownNow() interrupts stragglers instead.
+        ExecutorService pool = Executors.newFixedThreadPool(attempts);
+        try {
+            List<Future<ResponseEntity<Map>>> results = new ArrayList<>();
+            for (int i = 0; i < attempts; i++) {
+                results.add(pool.submit(() -> {
+                    startGate.await();
+                    return restTemplate.postForEntity("/api/v1/auth/register", request, Map.class);
+                }));
+            }
+            startGate.countDown(); // release all requests at once
+            for (Future<ResponseEntity<Map>> result : results) {
+                responses.add(result.get(30, TimeUnit.SECONDS));
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+
+        List<Integer> expected = new ArrayList<>(Collections.nCopies(attempts - 1, 409));
+        expected.add(201);
+        assertThat(responses).extracting(response -> response.getStatusCode().value())
+                .containsExactlyInAnyOrderElementsOf(expected);
+        responses.stream()
+                .filter(response -> response.getStatusCode().value() == HttpStatus.CONFLICT.value())
+                .forEach(response -> assertProblem(response, HttpStatus.CONFLICT, "/api/v1/auth/register"));
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM users WHERE lower(email) = lower(?)", Integer.class, email))
+                .isEqualTo(1);
     }
 
     @Test

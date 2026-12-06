@@ -196,6 +196,13 @@ a timeout.
 Also note that JPA usually flushes at **commit**, after your method returns.
 Use `saveAndFlush` if you need to catch the violation inside the service.
 
+**In this code.** `auth/RegisterService.java` keeps the existence check as
+a fast path, then uses `saveAndFlush` and translates only a
+`uq_users_email` violation into 409. The test
+`shouldReturnOneCreatedAndRestConflictWhenSameEmailRegisteredConcurrently`
+releases 8 identical sign-ups through a latch. Before the fix it observed
+1 × 201 and 7 × 500; after the fix, 1 × 201 and 7 × 409.
+
 **Interview questions**
 1. *How do you make "register if email is free" safe under concurrency?*
    Rely on a unique constraint, attempt the insert, and map that constraint's
