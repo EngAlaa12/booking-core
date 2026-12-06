@@ -292,9 +292,11 @@ transaction fails at runtime.
    Controller: routing, input binding and validation, mapping to HTTP status
    and DTOs. Service: business rules, orchestration, transaction boundaries.
 2. *Why `@Transactional(readOnly = true)` on a read?*
-   It documents intent, lets Hibernate skip dirty checking and flushing, and
-   can route to read replicas later. It also gives lazy loading a defined
-   session.
+   It documents intent. With Hibernate, Spring sets the flush mode to
+   `MANUAL`, which skips dirty checking
+   ([Spring Data JPA: Transactionality](https://docs.spring.io/spring-data/jpa/reference/jpa/transactions.html)),
+   and the flag is passed to the JDBC driver as a hint. It also gives lazy
+   loading a defined session.
 3. *What does `spring.jpa.open-in-view: false` change?*
    No session is kept open while the view or response renders, so lazy
    associations must be loaded inside the service transaction. That surfaces
