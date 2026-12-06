@@ -6,7 +6,7 @@ spring:
   application:
     name: account-service
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/account_db}
+    url: ${DB_URL:jdbc:postgresql://localhost:54322/account_db}
     username: ${DB_USERNAME:account}
     password: ${DB_PASSWORD:account}
   jpa:

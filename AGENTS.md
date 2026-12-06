@@ -19,12 +19,13 @@ proactively, explain priorities, and recommend concrete next steps within scope.
 
 ## Start of a session
 
-- Read `docs/project-context.md`, the README and code relevant to the task.
+- Read `docs/context/project-context.md`, the README and code relevant to the task.
 - Check existing ADRs under `docs/adr/` when present.
 - Treat source code and configuration as evidence of current behavior; flag
   disagreements with documentation rather than silently resolving them.
 - Follow the user's current instructions. A roadmap item or context note alone
   does not authorize implementing it.
+- Start each reply with: Stage: <stage> · Gate: <next needed>.
 
 ## Workflow for each increment
 
@@ -48,6 +49,23 @@ proactively, explain priorities, and recommend concrete next steps within scope.
 For discussion-only requests, explain and review without changing application
 code. Do not advance to another stage automatically after completing a slice.
 
+Learning mode: explain first; leave TODO(human) for core domain logic
+(ledger, outbox, idempotency) unless I ask you to write it.
+
+## Learning protocol (every increment)
+Before code:
+- Explain the concept in plain terms, 2-3 real failure scenarios,
+  alternatives and why we pick one.
+During code:
+- Leave TODO(human) for core domain logic; I write it, you review.
+After code:
+- "How to verify": exact manual checks (Postman/curl, expected status
+  and body) plus which tests prove it.
+- 3 interview questions with short model answers.
+- Append a short note to docs/learning/<stage>.md
+  (concept, scenario, mistake to avoid).
+Keep it concise; ask before going deep into tools I didn't ask about.
+
 ## Scope and engineering principles
 
 - Work on P0 first. P1 hardens the ledger and adds the platform; P2 adds the AI
@@ -67,6 +85,7 @@ code. Do not advance to another stage automatically after completing a slice.
 - Use constructor injection, input validation, Flyway migrations and meaningful
   tests. Never put secrets, private keys or local `.env` contents into docs or
   committed fixtures.
+- Never open .env, key or cert files; never print secret values.
 - Use the Maven wrapper. Integration tests use Testcontainers and require
   Docker. Report checks actually run and blockers; never imply unrun tests passed.
 - Verify version-sensitive technical explanations against official documentation.
@@ -100,7 +119,7 @@ code. Do not advance to another stage automatically after completing a slice.
 ## Project records
 
 - `AGENTS.md`: durable collaboration and engineering instructions.
-- `docs/project-context.md`: roadmap, observed baseline, open questions and
+- `docs/context/project-context.md`: roadmap, observed baseline, open questions and
   session handover. Recheck dated observations before relying on them.
 - `docs/adr/`: accepted architecture decisions; mark drafts as proposed.
 - `README.md`: accurate setup, run, test and demonstration instructions.
