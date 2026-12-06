@@ -52,6 +52,20 @@ code. Do not advance to another stage automatically after completing a slice.
 Learning mode: explain first; leave TODO(human) for core domain logic
 (ledger, outbox, idempotency) unless I ask you to write it.
 
+## Learning protocol (every increment)
+Before code:
+- Explain the concept in plain terms, 2-3 real failure scenarios,
+  alternatives and why we pick one.
+During code:
+- Leave TODO(human) for core domain logic; I write it, you review.
+After code:
+- "How to verify": exact manual checks (Postman/curl, expected status
+  and body) plus which tests prove it.
+- 3 interview questions with short model answers.
+- Append a short note to docs/learning/<stage>.md
+  (concept, scenario, mistake to avoid).
+Keep it concise; ask before going deep into tools I didn't ask about.
+
 ## Scope and engineering principles
 
 - Work on P0 first. P1 hardens the ledger and adds the platform; P2 adds the AI
