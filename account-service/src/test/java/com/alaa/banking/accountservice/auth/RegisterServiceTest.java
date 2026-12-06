@@ -6,12 +6,12 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.alaa.banking.accountservice.common.error.EmailAlreadyRegisteredException;
 import com.alaa.banking.accountservice.user.User;
 import com.alaa.banking.accountservice.user.UserRepository;
 import java.sql.SQLException;
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -56,17 +56,13 @@ class RegisterServiceTest {
     }
 
     @Test
-    @Disabled("TODO(human): write the act + assert for the uq_users_email translation")
     void shouldThrowEmailAlreadyRegisteredWhenUniqueEmailIndexIsViolated() {
         // Arrange (ready): the insert loses the race on the unique email index.
         DataIntegrityViolationException duplicateEmail =
                 integrityViolation(RegisterService.UNIQUE_EMAIL_CONSTRAINT);
         when(userRepository.saveAndFlush(any(User.class))).thenThrow(duplicateEmail);
 
-        // TODO(human): Act + Assert.
-        //  - Which exception type should register(REQUEST) throw here, and why not the original?
-        //  - What should its message contain (see EmailAlreadyRegisteredException)?
-        //  Then remove @Disabled.
+        assertThatThrownBy(() -> registerService.register(REQUEST)).isInstanceOf(EmailAlreadyRegisteredException.class).hasMessageContaining("user@example.com");
     }
 
     /** A Spring integrity violation caused by Hibernate's constraint violation, as JPA surfaces it. */
