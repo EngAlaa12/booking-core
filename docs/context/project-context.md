@@ -56,8 +56,9 @@ kickoff brief, committed to the repository).
 
 ## Observed implementation baseline
 
-Last verified 2026-12-06 by source inspection and a local `./mvnw -B verify`
-(all modules green). Recheck before relying on it.
+Source re-inspected 2026-12-11 (no build run that day). The last local
+`./mvnw -B verify` ran on 2026-12-06 with all modules green; tests have been
+added since. Recheck before relying on it.
 
 - Maven multi-module repository, Java 21; parent currently Spring Boot **4.1.2**
   with Spring Cloud **2025.1.4**, despite the original brief specifying Boot 3.
@@ -69,6 +70,9 @@ Last verified 2026-12-06 by source inspection and a local `./mvnw -B verify`
   account-service currently validates its own tokens; gateway auth is future work.
 - Integration test source covers registration, duplicate/invalid requests,
   login, protected access and JWKS; Testcontainers provisions Postgres and Kafka.
+- `users.status` is ACTIVE or DISABLED; no API changes it. Login rejects
+  non-ACTIVE users, but authenticated endpoints do not re-check status yet
+  (`/me` returns 200 for a DISABLED user; issue #17, ADR-0005).
 - Accounts, ledger, idempotency, outbox, notification delivery and gateway routing
   are not implemented. Other services are scaffolds.
 - Compose starts Postgres 17, Kafka 3.9.1 KRaft and Mailpit only; there are no
@@ -90,6 +94,10 @@ Last verified 2026-12-06 by source inspection and a local `./mvnw -B verify`
   hash/replay behavior; integration versus E2E tests.
 - Decide routing for `GET /accounts/{id}/balance` (data owned by
   transaction-service) before B3.
+- Decide how transaction-service learns currency minor units (its own copy of
+  the reference data or the ADR-0002 call) before Stage 3 postings.
+- Resolved 2026-12-11: the allowed currency list is a reference table
+  (ADR-0004).
 - Review issuer validation, key ID stability across restarts, invalid/expired
   token coverage and UTF-8 password byte limits when revisiting identity.
 
@@ -113,8 +121,8 @@ Last verified 2026-12-06 by source inspection and a local `./mvnw -B verify`
   errors as RFC 9457 `ProblemDetail`; no `success`/`data` wrapper.
 - 2026-12-03: Stage 2 scope is B1 (create account) and B2 (list own accounts,
   get account details) only, with these defaults:
-  - One fixed currency per account, set at creation (the allowed list is still
-    to be decided).
+  - One fixed currency per account, set at creation (allowed list: the
+    `currencies` reference table, [ADR-0004](../adr/0004-account-model.md)).
   - UUID identifiers.
   - Another user's account returns 404.
   - No roles yet (A3 deferred).
@@ -124,6 +132,38 @@ Last verified 2026-12-06 by source inspection and a local `./mvnw -B verify`
 
   Deferred: idempotency (including on `POST /accounts`) to Stage 3; B3
   (balance) and B4 (close) until after the ledger exists.
+- 2026-12-11 (architecture session): Stage 2 account model and API.
+  [ADR-0004](../adr/0004-account-model.md) and
+  [ADR-0005](../adr/0005-user-status-recheck.md) stay Proposed until the docs
+  PR merges. Details are in
+  [`docs/features/stage2-accounts.md`](../features/stage2-accounts.md).
+  - **Currencies:** reference table `currencies(code CHAR(3) PK, minor_units,
+    active)`, seeded with AED and USD (2 minor units). `accounts.currency` is
+    an FK. Adding a currency is a data migration only.
+  - **Type and status:** type `CHECKING | SAVINGS`; `SYSTEM` stays in
+    transaction-service (ADR-0001). Status `ACTIVE | FROZEN | CLOSED`; no
+    freeze endpoint in Stage 2.
+  - **Uniqueness:** at most one non-CLOSED account per (user, currency, type),
+    enforced by a partial unique index. A violation, including the concurrent
+    case, returns 409.
+  - **API:**
+    - `POST /api/v1/accounts` returns 201 with a `Location` header;
+    - `GET /api/v1/accounts` returns a plain array ordered by `createdAt`;
+    - `GET /api/v1/accounts/{id}` returns one account;
+    - responses carry `id`, `type`, `currency`, `status`, `createdAt`.
+  - **Errors:**
+    - 400 for an invalid body or UUID, including a currency not matching
+      `^[A-Z]{3}$`;
+    - 401;
+    - 403 for a user that is not ACTIVE;
+    - 404 for a missing or not-owned account;
+    - 409 for a duplicate;
+    - 422 for an unknown or inactive currency.
+  - **Problem types:** 409 and 422 use stable `tag:` URIs
+    (`tag:engalaa12.github.io,2026:problems/...`).
+  - **User status (#17, ADR-0005):** account-service re-checks the caller on
+    every authenticated endpoint. A missing user gets 401; a non-ACTIVE user
+    gets 403.
 
 ## Agreed workflow
 
@@ -148,13 +188,48 @@ Keep suggested work clearly separate from approved work.
 
 ## Session handover
 
-Current stage: Stage 1 built and hardened. The steps approved on 2026-12-03
-(housekeeping, ADRs 0001–0003 with Stage 2 scope, CI, the ProblemDetail
-migration and the registration race fix) are complete; see the completed-work
-notes below. Stage 2 code is not yet authorized. No next-stage implementation is authorized by this
-context note. Start future sessions by
-reading this file, the README and relevant code; record accepted decisions as
-ADRs and update the observed baseline after completed increments.
+**Current stage: Stage 2 · Plan (2026-12-11).** Stage 2 code is not yet
+authorized, and this note does not authorize any implementation.
+
+Start future sessions by reading this file, the README and relevant code.
+Record accepted decisions as ADRs and update the observed baseline after
+completed increments.
+
+**This session (2026-12-11), docs only, on branch
+`docs/stage2-accounts-design`:**
+- Recorded the architecture-session decisions:
+  - [ADR-0004](../adr/0004-account-model.md) (account model), Proposed;
+  - [ADR-0005](../adr/0005-user-status-recheck.md) (user status re-check,
+    #17), Proposed.
+- Wrote the feature spec with acceptance criteria, the error table, failure
+  and concurrency scenarios, and the PR plan:
+  [`docs/features/stage2-accounts.md`](../features/stage2-accounts.md).
+- Added a status note to the brief. Its body is unchanged.
+- No application tests were run (docs only).
+
+**PR plan** (milestone "Stage 2 - Accounts"):
+- PR0: #17, ACTIVE-user check;
+- PR1: schema;
+- PR2: B1 create;
+- PR3: B2 read.
+
+The GitHub milestone, the new issues and the move of #17 into the milestone
+are drafted but **not created**.
+
+**Open items found while re-verifying:**
+- Issue #9 is still open although PR #16 delivered it. Close it.
+- README stage numbering lists Idempotency as Stage 4 (`README.md`, Project
+  status), but this file defers idempotency to Stage 3. Reconcile when the
+  README is next edited.
+- ADR-0004's proposed detail (`accounts.user_id` FK to `users`) needs
+  confirmation before PR1.
+
+**Next gate:**
+1. Review and merge the docs PR.
+2. Approve the GitHub drafts.
+3. Then PR0.
+
+Stage 1 history follows.
 
 Latest completed work (2026-12-03):
 - Audited the baseline (`docs/audit/2026-12-03-baseline-audit.md`).
@@ -180,8 +255,8 @@ empty 401.
 Workflow from here: each change goes on its own branch (`feature/*`, `fix/*`)
 off `dev`. Alaa reviews and merges.
 
-Then: registration race fixed on branch `fix/registration-race` (awaiting
-review and merge). A concurrency test proved 7 of 8 simultaneous duplicate
+Then: registration race fixed on branch `fix/registration-race` (merged into
+`dev` as PR #4). A concurrency test proved 7 of 8 simultaneous duplicate
 sign-ups returned 500. They now return 409, by translating the
 `uq_users_email` violation.
 
@@ -191,10 +266,9 @@ delivered by PR #16, including an integration test for "valid token, deleted
 user → 401". #17 (re-check user status on authenticated writes) came from that
 review and should be settled before Stage 2 write endpoints.
 
-All approved 2026-12-03 steps are done. Suggested next: the Stage 2 (B1 + B2)
-increment definition, following the learning protocol. Not yet requested.
-
-Stage 2 implementation has not yet been requested.
+All approved 2026-12-03 steps are done. PR #16 (/me via the service layer) is
+merged into `dev`. The Stage 2 increment definition is now in progress (see
+above).
 
 Earlier (2026-11-08): reviewed the brief and Stage 1 source, created this
 record and `AGENTS.md`, and confirmed the Spring versions.
