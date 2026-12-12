@@ -9,6 +9,8 @@ records intent: check the code for what is actually implemented.
 | [0001](0001-service-boundaries.md) | Service boundaries and data ownership | Accepted | 2026-12-03 |
 | [0002](0002-account-validation.md) | Account validation from transaction-service | Accepted | 2026-12-03 |
 | [0003](0003-api-errors.md) | API success and error format | Accepted | 2026-12-03 |
+| [0004](0004-account-model.md) | Customer account model | Proposed | 2026-12-11 |
+| [0005](0005-user-status-recheck.md) | Re-checking user status on authenticated requests | Proposed | 2026-12-11 |
 
 ## Template
 

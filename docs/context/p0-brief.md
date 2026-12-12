@@ -1,5 +1,16 @@
 # P0 Banking Core — Project Brief & Kickoff Pack
 
+> **Status (2026-12-11):** this is the 28 Oct 2026 kickoff snapshot, kept for
+> history. Where it differs from later decisions, those decisions apply:
+> - Spring Boot 3 → Spring Boot 4.1.2 and Spring Cloud 2025.1.4
+>   ([project context](project-context.md#accepted-decisions));
+> - the §9 response envelope → RFC 9457 problem details
+>   ([ADR-0003](../adr/0003-api-errors.md));
+> - the `SYSTEM` account type → ledger-only accounts in transaction-service
+>   ([ADR-0001](../adr/0001-service-boundaries.md)).
+>
+> The current plan and decisions are in [project-context.md](project-context.md).
+
 **Owner:** Alaa Al-Shaikh · **Date:** 28 Oct 2026 · **Status:**
 Pre-architecture (requirements and plan agreed, architecture to be
 discussed)
