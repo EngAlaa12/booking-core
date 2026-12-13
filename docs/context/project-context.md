@@ -188,15 +188,37 @@ Keep suggested work clearly separate from approved work.
 
 ## Session handover
 
-**Current stage: Stage 2 · Plan (2026-12-11).** Stage 2 code is not yet
-authorized, and this note does not authorize any implementation.
+**Current stage: Stage 2 · PR0 (#17) in progress (2026-12-13).** Only PR0 is
+authorized. This note does not authorize PR1–PR3.
+
+**PR0, branch `fix/17-reject-inactive-users` (2026-12-13):**
+- Added `user/ActiveUserService.requireActive` (body left as
+  **TODO(human)**) and `UserNotActiveException` → 403 "User not active".
+  `/me` now goes through the check.
+- Tests written first:
+  - `ActiveUserServiceTest` (unit);
+  - `AuthControllerTest`: disabled user → 403 on `/me`; a disabled user's
+    login gives the same 401 as a wrong password.
+- Checks: with the stub, `./mvnw -pl account-service verify` is red as
+  expected (8 tests fail on the stub). With a temporary reference body, not
+  committed, it passed 24/24. CI on this branch stays red until the TODO is
+  written.
+- Docs:
+  - ADR-0005 Accepted;
+  - ADR-0002 Consequences link to ADR-0005;
+  - README API table updated;
+  - `docs/learning/stage-2-accounts.md` added.
+- Still to do:
+  - Alaa writes `requireActive`;
+  - run the code-reviewer agent and open the PR;
+  - after merge, update the observed baseline (the "do not re-check status
+    yet" bullet).
 
 Start future sessions by reading this file, the README and relevant code.
 Record accepted decisions as ADRs and update the observed baseline after
 completed increments.
 
-**This session (2026-12-11), docs only, on branch
-`docs/stage2-accounts-design`:**
+**Plan session (2026-12-11), docs only, merged as PR #18 on 2026-12-12:**
 - Recorded the architecture-session decisions:
   - [ADR-0004](../adr/0004-account-model.md) (account model), Proposed;
   - [ADR-0005](../adr/0005-user-status-recheck.md) (user status re-check,
@@ -207,14 +229,12 @@ completed increments.
 - Added a status note to the brief. Its body is unchanged.
 - No application tests were run (docs only).
 
-**PR plan** (milestone "Stage 2 - Accounts"):
+**PR plan** (milestone "Stage 2 - Accounts", created 2026-12-12):
 - PR0: #17, ACTIVE-user check;
-- PR1: schema;
-- PR2: B1 create;
-- PR3: B2 read.
-
-The GitHub milestone, the new issues and the move of #17 into the milestone
-are drafted but **not created**.
+- PR1: #19, schema (no `(user_id, created_at)` index without a measured need);
+- PR2: #20, B1 create (adds `docs/api/problem-types.md` and the Postman
+  requests; decides whether an invalid enum returns `errors[]`);
+- PR3: #21, B2 read.
 
 **Open items found while re-verifying:**
 - Issue #9 is still open although PR #16 delivered it. Close it.
@@ -225,9 +245,9 @@ are drafted but **not created**.
   confirmation before PR1.
 
 **Next gate:**
-1. Review and merge the docs PR.
-2. Approve the GitHub drafts.
-3. Then PR0.
+1. Alaa writes `requireActive`; tests go green.
+2. Code-reviewer agent, then the PR0 pull request.
+3. Then PR1 (#19), explained first.
 
 Stage 1 history follows.
 

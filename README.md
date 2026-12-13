@@ -153,8 +153,8 @@ curl -i http://localhost:8081/.well-known/jwks.json
 | Method | Path | Auth required | Success | Failure cases |
 |---|---|---|---|---|
 | `POST` | `/api/v1/auth/register` | No | `201 Created` | `400` invalid email/password or malformed JSON, `409` email already registered |
-| `POST` | `/api/v1/auth/login` | No | `200 OK` + access token | `401` wrong password or unknown email |
-| `GET` | `/api/v1/auth/me` | Yes (Bearer token) | `200 OK` + profile | `401` missing/invalid/expired token |
+| `POST` | `/api/v1/auth/login` | No | `200 OK` + access token | `401` wrong password, unknown email or inactive user (same response for all three) |
+| `GET` | `/api/v1/auth/me` | Yes (Bearer token) | `200 OK` + profile | `401` missing/invalid/expired token or user no longer exists, `403` user not active |
 | `GET` | `/.well-known/jwks.json` | No | `200 OK` + public key set | — |
 | `GET` | `/actuator/health` | No | `200 OK` | — |
 
@@ -174,6 +174,11 @@ problem detail with `Content-Type: application/problem+json`
 
 Validation failures (`400`) add an `errors` array of `{field, message}`; the
 rejected values are never echoed back.
+
+Every authenticated endpoint re-checks the caller's status, so a token alone
+is not enough after the user is disabled: a user that is no longer ACTIVE gets
+`403` with the title `User not active`
+(see [ADR-0005](docs/adr/0005-user-status-recheck.md)).
 
 ## Running on a second machine (for QA)
 

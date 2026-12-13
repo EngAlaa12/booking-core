@@ -60,6 +60,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem(HttpStatus.UNAUTHORIZED, "Invalid credentials", ex.getMessage());
     }
 
+    @ExceptionHandler(UserNotActiveException.class)
+    ProblemDetail handleUserNotActive(UserNotActiveException ex) {
+        return problem(HttpStatus.FORBIDDEN, "User not active", ex.getMessage());
+    }
+
     @ExceptionHandler(AuthenticationException.class)
     ProblemDetail handleAuthentication(AuthenticationException ex) {
         return problem(HttpStatus.UNAUTHORIZED, "Unauthorized",

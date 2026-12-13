@@ -232,6 +232,58 @@ class AuthControllerTest {
         assertProblem(response, HttpStatus.UNAUTHORIZED, "/api/v1/auth/me");
     }
 
+    /**
+     * A user disabled after login must not keep acting until the token expires (ADR-0005). The
+     * identity is still valid, so the answer is 403, not 401.
+     */
+    @Test
+    void shouldReturnForbiddenProblemWhenTokenUserIsDisabled() {
+        String email = uniqueEmail();
+        String password = "s3cret-password";
+        UserResponse registered = restTemplate.postForEntity(
+                "/api/v1/auth/register", new RegisterRequest(email, password), UserResponse.class).getBody();
+        LoginResponse login = restTemplate.postForEntity(
+                "/api/v1/auth/login", new LoginRequest(email, password), LoginResponse.class).getBody();
+        assertThat(registered).isNotNull();
+        assertThat(login).isNotNull();
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(login.accessToken());
+        // Prove the token itself is good, so the 403 below can only come from the status change.
+        assertThat(restTemplate.exchange("/api/v1/auth/me", HttpMethod.GET, new HttpEntity<>(headers),
+                UserResponse.class).getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        disable(registered.id()); // disabled after the token was issued
+
+        ResponseEntity<Map> response = restTemplate.exchange(
+                "/api/v1/auth/me", HttpMethod.GET, new HttpEntity<>(headers), Map.class);
+
+        assertProblem(response, HttpStatus.FORBIDDEN, "/api/v1/auth/me");
+        assertThat(response.getBody().get("title")).isEqualTo("User not active");
+    }
+
+    /**
+     * Login keeps a generic 401 for a disabled user, identical to a wrong password, so the
+     * response does not reveal that the email exists or that the account is disabled.
+     */
+    @Test
+    void shouldReturnSameUnauthorizedProblemAsWrongPasswordWhenDisabledUserLogsIn() {
+        String email = uniqueEmail();
+        String password = "s3cret-password";
+        UserResponse registered = restTemplate.postForEntity(
+                "/api/v1/auth/register", new RegisterRequest(email, password), UserResponse.class).getBody();
+        assertThat(registered).isNotNull();
+        ResponseEntity<Map> wrongPassword = restTemplate.postForEntity(
+                "/api/v1/auth/login", new LoginRequest(email, "wrong-password"), Map.class);
+        disable(registered.id());
+
+        ResponseEntity<Map> response = restTemplate.postForEntity(
+                "/api/v1/auth/login", new LoginRequest(email, password), Map.class);
+
+        assertProblem(response, HttpStatus.UNAUTHORIZED, "/api/v1/auth/login");
+        assertThat(response.getBody().get("title")).isEqualTo(wrongPassword.getBody().get("title"));
+        assertThat(response.getBody().get("detail")).isEqualTo(wrongPassword.getBody().get("detail"));
+    }
+
     @Test
     void protectedEndpointRejectsInvalidToken() {
         HttpHeaders headers = new HttpHeaders();
@@ -264,6 +316,12 @@ class AuthControllerTest {
         assertThat(response.getBody().get("status")).isEqualTo(status.value());
         assertThat(response.getBody().get("title")).isNotNull();
         assertThat(response.getBody().get("instance")).isEqualTo(path);
+    }
+
+    /** No API changes a user's status yet, so tests set it in the database. */
+    private void disable(UUID userId) {
+        int updated = jdbcTemplate.update("UPDATE users SET status = 'DISABLED' WHERE id = ?", userId);
+        assertThat(updated).isEqualTo(1);
     }
 
     private String uniqueEmail() {
