@@ -43,6 +43,16 @@ Stage 3.
      `uq_accounts_owner_currency_type_open ... WHERE status <> 'CLOSED'`.
    - A violation, including the concurrent case, returns 409. It is
      translated the same way as `uq_users_email` (see `RegisterService`).
+5. **Problem types** (accepted 2026-12-14 with B1). Errors that clients
+   must tell apart get a stable `type` URI. The URI uses the `tag:` scheme
+   (RFC 4151), as RFC 9457 §3.1.1 allows: it identifies the problem without
+   promising a page at that address.
+   - Format: `tag:engalaa12.github.io,2026:problems/<kebab-case-name>`.
+   - The authority is the GitHub Pages domain of the EngAlaa12 account,
+     dated 2026 as RFC 4151 requires.
+   - A published value never changes. Other errors keep `about:blank`.
+   - Catalogue: [`docs/api/problem-types.md`](../api/problem-types.md).
+     Code: `common/error/ProblemTypes`.
 
 **Details (accepted 2026-12-14 with the schema):**
 - `accounts.user_id` is a foreign key to `users(id)` with `ON DELETE

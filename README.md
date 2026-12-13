@@ -155,6 +155,7 @@ curl -i http://localhost:8081/.well-known/jwks.json
 | `POST` | `/api/v1/auth/register` | No | `201 Created` | `400` invalid email/password or malformed JSON, `409` email already registered |
 | `POST` | `/api/v1/auth/login` | No | `200 OK` + access token | `401` wrong password, unknown email or inactive user (same response for all three) |
 | `GET` | `/api/v1/auth/me` | Yes (Bearer token) | `200 OK` + profile | `401` missing/invalid/expired token or user no longer exists, `403` user not active |
+| `POST` | `/api/v1/accounts` | Yes (Bearer token) | `201 Created` + account, `Location` header | `400` missing/invalid field, lowercase currency or unknown type (with `errors[]`), or malformed JSON; `401` as above; `403` user not active; `409` open account with the same type and currency; `422` unknown or inactive currency |
 | `GET` | `/.well-known/jwks.json` | No | `200 OK` + public key set | — |
 | `GET` | `/actuator/health` | No | `200 OK` | — |
 

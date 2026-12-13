@@ -97,3 +97,27 @@ Alaa asked the agent to write these core pieces in Stage 2. Each is marked
   stop blocking, so a user could open a second CHECKING/AED account beside a
   frozen one. Every new status would also be unprotected until someone
   remembered to add it to the predicate.
+
+### 2. AccountService.create: check order and translating the race into 409
+
+- **Where:** `account-service/src/main/java/com/alaa/banking/accountservice/account/AccountService.java:41`
+  (`create`, `isDuplicateAccountViolation`).
+- **Concept:** a write use case checks *who* first (`requireActive`), then
+  *what* (the currency is known and active), then writes. The database
+  decides uniqueness. `saveAndFlush` forces the INSERT inside the
+  `try`, so a violation of the partial unique index can be caught and turned
+  into `DuplicateAccountException` (409). Any other integrity error is
+  rethrown unchanged, so it surfaces as a 500.
+- **Why this solution:**
+  - A disabled user learns nothing about currencies or existing accounts.
+    The 403 comes before any other answer.
+  - There is no "already exists?" pre-check. It would not stop two concurrent
+    requests, and the index path must be handled anyway. With no pre-check
+    there is one code path, and the 8-request race test exercises it.
+  - The match is on the constraint *name*. SQLState 23505 only says "some
+    unique violation", not which index.
+- **A wrong alternative:** the same `try/catch`, but with `save()` instead of
+  `saveAndFlush()`. Hibernate sends the INSERT only at commit, which happens
+  after `create` has returned. The catch block never sees the violation. It
+  surfaces as a plain integrity error, the catch-all handler turns it into a
+  500, and a double-click shows the client a server error instead of 409.

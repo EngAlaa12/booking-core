@@ -65,10 +65,12 @@ Request body: `{"type": "CHECKING", "currency": "AED"}`
   - `type` or `currency` is missing or null.
   - `currency` does not match `^[A-Z]{3}$`, for example `"aed"`, `"US"` or
     `"12$"`. Codes are not upper-cased for the caller.
-- **400 without `errors[]`.**
   - `type` is not `CHECKING` or `SAVINGS` (for example `"SYSTEM"`). Enum
-    binding fails before validation runs.
-  - The JSON is malformed.
+    binding fails before validation runs, so `GlobalExceptionHandler`
+    reports it in the same shape: `{"field": "type", "message": "must be one
+    of CHECKING, SAVINGS"}`. The rejected value is not echoed (decided
+    2026-12-14, option b).
+- **400 without `errors[]`.** The JSON is malformed.
 - **422 `unsupported-currency`.** `currency` is well-formed but not in
   `currencies`, or is in it with `active = false`. No row is written.
 - **409 `duplicate-account`.** The user already has a non-CLOSED account with
@@ -100,19 +102,18 @@ Request body: `{"type": "CHECKING", "currency": "AED"}`
 
 | Status | When | `type` | `title` |
 |---|---|---|---|
-| 400 | Invalid field or currency format (with `errors[]`); bad enum value, malformed JSON, non-UUID id | `about:blank` | Validation failed / Bad Request |
+| 400 | Invalid field, currency format or enum value (with `errors[]`); malformed JSON, non-UUID id | `about:blank` | Validation failed / Bad Request |
 | 401 | Missing, invalid or expired token; user deleted after login | `about:blank` | Unauthorized / Invalid credentials |
 | 403 | User exists but is not ACTIVE | `about:blank` | User not active |
 | 404 | Account missing or not owned by the caller | `about:blank` | Account not found |
 | 409 | Open account with the same (user, currency, type) | `tag:engalaa12.github.io,2026:problems/duplicate-account` | Account already exists |
 | 422 | Currency unknown or inactive | `tag:engalaa12.github.io,2026:problems/unsupported-currency` | Unsupported currency |
 
-Two rows are ASSUMPTIONS until tests prove them:
-- the exact 400 for a non-UUID id (from `ResponseEntityExceptionHandler`'s
-  `TypeMismatchException` handling);
-- the 400 for an unknown enum value (from `HttpMessageNotReadableException`).
-
-PR3 and PR2 respectively cover them.
+The full catalogue of typed problems is in
+[`docs/api/problem-types.md`](../api/problem-types.md). `AccountControllerTest`
+proves the unknown-enum 400. The non-UUID id 400 (from
+`ResponseEntityExceptionHandler`'s `TypeMismatchException` handling) is proven
+with B2.
 
 ## 5. Failure and concurrency scenarios
 
