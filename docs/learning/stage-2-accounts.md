@@ -65,3 +65,10 @@ attacker's access token is valid until 10:15.
    unit-test and reuses the loaded user, but each use case must remember to
    call it. Here the third option was chosen (ADR-0005), with a test per
    endpoint as the guard.
+
+**Mistake to avoid (found in review):** an identical response body is not
+enough to stop enumeration. `login` returns the same 401 for an unknown email,
+a disabled user and a wrong password, but only the wrong password pays the
+BCrypt cost. The response time still reveals which case it was. The fix is
+to do the same work on every path, for example by matching against a dummy
+hash. This gap predates PR0 and is tracked as a proposed follow-up.

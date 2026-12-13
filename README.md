@@ -175,10 +175,12 @@ problem detail with `Content-Type: application/problem+json`
 Validation failures (`400`) add an `errors` array of `{field, message}`; the
 rejected values are never echoed back.
 
-Every authenticated endpoint re-checks the caller's status, so a token alone
-is not enough after the user is disabled: a user that is no longer ACTIVE gets
-`403` with the title `User not active`
-(see [ADR-0005](docs/adr/0005-user-status-recheck.md)).
+Authenticated use cases call `ActiveUserService.requireActive` (today only
+`/me`), so a token alone is not enough after the user is disabled: a user that
+is no longer ACTIVE gets `403` with the title `User not active`
+(see [ADR-0005](docs/adr/0005-user-status-recheck.md)). The check is an
+explicit service call, not a filter: every new authenticated endpoint must make
+it and have a "disabled user → 403" test.
 
 ## Running on a second machine (for QA)
 

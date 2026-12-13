@@ -33,12 +33,10 @@ public class ActiveUserService {
      * @throws UserNotActiveException (403) if the user exists but is not ACTIVE
      */
     public User requireActive(UUID userId) {
-        // TODO(human): implement the status re-check from ADR-0005.
-        //  1. Load the user by id. Missing user -> InvalidCredentialsException (401, as /me does today).
-        //  2. Any status other than ACTIVE -> UserNotActiveException (403). Fail closed: a status
-        //     added later (e.g. LOCKED) must be rejected without changing this method.
-        //  3. Otherwise return the user.
-        //  ActiveUserServiceTest and AuthControllerTest stay red until this is written.
-        throw new UnsupportedOperationException("TODO(human): implement requireActive (#17)");
+        User user = userRepository.findById(userId).orElseThrow(InvalidCredentialsException::new);
+        if (!user.isActive()) {
+            throw new UserNotActiveException();
+        }
+        return user;
     }
 }
