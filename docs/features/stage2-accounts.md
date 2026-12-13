@@ -66,7 +66,9 @@ Request body: `{"type": "CHECKING", "currency": "AED"}`
   - `type` or `currency` is missing or null.
   - `currency` does not match `^[A-Z]{3}$`, for example `"aed"`, `"US"` or
     `"12$"`. Codes are not upper-cased for the caller.
-  - `type` is not `CHECKING` or `SAVINGS` (for example `"SYSTEM"`). Enum
+  - `type` is not the string `CHECKING` or `SAVINGS` (for example
+    `"SYSTEM"`, `1` or `{}`). Numbers are never read as enum positions
+    (`fail-on-numbers-for-enums`, found in review 2026-12-14). Enum
     binding fails before validation runs, so `GlobalExceptionHandler`
     reports it in the same shape: `{"field": "type", "message": "must be one
     of CHECKING, SAVINGS"}`. The rejected value is not echoed (decided
@@ -126,7 +128,8 @@ proves the unknown-enum 400 and the non-UUID id 400. The non-UUID case uses
 | User disabled between the status check and the commit | That one request completes. Accepted: no API disables users today | ADR-0005 |
 | Any other integrity violation (e.g. NOT NULL) | Propagates as 500, never disguised as 409 | Unit test, as in `RegisterServiceTest` |
 | Probing another user's account id | 404, indistinguishable from a missing id | Owner-scoped query |
-| Deleting a user who owns accounts | Rejected by the database | FK `ON DELETE RESTRICT` (proposed detail, ADR-0004) |
+| Deleting a user who owns accounts | Rejected by the database | FK `ON DELETE RESTRICT` (ADR-0004) |
+| User deleted between the status check and the insert | `fk_accounts_user` violation propagates as 500. Accepted: no API deletes users, and the deletion itself would be blocked once the user owns an account | `AccountServiceTest` (other violations propagate) |
 
 ## 6. PR plan
 

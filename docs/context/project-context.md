@@ -228,8 +228,18 @@ listed under "To study" in `docs/learning/stage-2-accounts.md`.
    - `GET /api/v1/accounts`: all statuses, oldest first.
    - `GET /api/v1/accounts/{id}`: an account owned by someone else gets the
      same 404 as an unknown id; a non-UUID id gets 400.
-- **Checks:** `./mvnw -B -pl account-service verify` passed 72/72 on
-  2026-12-14. Each commit was green when made (39, 64, 72).
+- **Code review (2026-12-14):** no blockers. A fourth commit fixes:
+  - a contract bug found while checking a review nit: `"type": 0` or `1`
+    created an account, because Jackson read the number as the enum's
+    position. Fixed with `fail-on-numbers-for-enums` in `application.yml`;
+  - a non-UUID id echoed the raw value in `detail`;
+  - the schema race test now proves the lock wait through
+    `pg_stat_activity`;
+  - small test and spec gaps.
+  Not changed: the reviewer suggested moving the AGENTS.md workflow change out
+  of this PR, but Alaa asked for it to be recorded here.
+- **Checks:** `./mvnw -B -pl account-service verify` passed 78/78 on
+  2026-12-14. Each commit was green when made (39, 64, 72, 78).
 - **Base:** branched from the #22 tip because #22 was not merged yet. The
   PR diff includes #22's commits until #22 is merged into `dev`.
 

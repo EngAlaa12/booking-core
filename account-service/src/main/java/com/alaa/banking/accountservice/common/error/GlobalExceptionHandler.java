@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.TypeMismatchException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -74,6 +75,20 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 "field", fieldPath(enumMismatch),
                 "message", "must be one of " + allowed));
         ProblemDetail problem = validationProblem(ProblemDetail.forStatus(status), errors);
+        return handleExceptionInternal(ex, problem, headers, status, request);
+    }
+
+    /**
+     * A path or query value of the wrong type, e.g. {@code /api/v1/accounts/not-a-uuid}. Spring's
+     * default detail quotes the raw value; name the parameter only, as for every other rejected value.
+     */
+    @Override
+    protected ResponseEntity<Object> handleTypeMismatch(TypeMismatchException ex,
+                                                        HttpHeaders headers,
+                                                        HttpStatusCode status,
+                                                        WebRequest request) {
+        String name = Objects.requireNonNullElse(ex.getPropertyName(), "parameter");
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, "Invalid value for '" + name + "'");
         return handleExceptionInternal(ex, problem, headers, status, request);
     }
 

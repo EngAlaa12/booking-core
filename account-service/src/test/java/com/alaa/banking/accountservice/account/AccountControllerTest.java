@@ -122,6 +122,19 @@ class AccountControllerTest {
         assertThat(countAccounts(caller.userId())).isZero();
     }
 
+    /** A number or object is not a type name: never bind by ordinal ("type": 1 must not mean SAVINGS). */
+    @ParameterizedTest
+    @ValueSource(strings = {"1", "0", "99", "{}", "[]", "true"})
+    void shouldReturnFieldErrorWhenTypeIsNotAString(String rawType) {
+        Caller caller = registerAndLogin();
+
+        ResponseEntity<Map> response = create(caller, "{\"type\":" + rawType + ",\"currency\":\"AED\"}");
+
+        assertProblem(response, HttpStatus.BAD_REQUEST, ACCOUNTS);
+        assertThat(fieldErrors(response)).extracting(error -> error.get("field")).containsExactly("type");
+        assertThat(countAccounts(caller.userId())).isZero();
+    }
+
     @Test
     void shouldReturnBadRequestWithoutFieldErrorsWhenJsonIsMalformed() {
         Caller caller = registerAndLogin();
@@ -360,6 +373,7 @@ class AccountControllerTest {
         ResponseEntity<Map> response = get(caller, ACCOUNTS + "/not-a-uuid");
 
         assertProblem(response, HttpStatus.BAD_REQUEST, ACCOUNTS + "/not-a-uuid");
+        assertThat(response.getBody()).containsEntry("detail", "Invalid value for 'id'"); // never echo the value
     }
 
     @Test

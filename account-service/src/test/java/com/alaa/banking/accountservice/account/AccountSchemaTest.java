@@ -17,9 +17,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
+import org.postgresql.PGConnection;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -192,9 +192,10 @@ class AccountSchemaTest {
                 return null;
             });
 
-            // Blocked on the first transaction's index entry, not failed and not committed.
-            assertThatThrownBy(() -> secondInsert.get(500, TimeUnit.MILLISECONDS))
-                    .isInstanceOf(TimeoutException.class);
+            // The second insert is waiting on the first transaction's index entry: not failed, not
+            // committed, and not merely "not started yet".
+            awaitLockWait(second.unwrap(PGConnection.class).getBackendPID());
+            assertThat(secondInsert).isNotDone();
 
             first.commit();
 
@@ -225,6 +226,20 @@ class AccountSchemaTest {
         assertThat(loaded.getStatus()).isEqualTo(AccountStatus.ACTIVE);
         assertThat(loaded.getVersion()).isZero();
         assertThat(loaded.getCreatedAt()).isNotNull();
+    }
+
+    /** Polls PostgreSQL until the given backend is blocked waiting for a lock (fails after 10 s). */
+    private void awaitLockWait(int backendPid) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (System.nanoTime() < deadline) {
+            String waitEventType = jdbcTemplate.queryForObject(
+                    "SELECT wait_event_type FROM pg_stat_activity WHERE pid = ?", String.class, backendPid);
+            if ("Lock".equals(waitEventType)) {
+                return;
+            }
+            Thread.sleep(20);
+        }
+        throw new AssertionError("second insert never waited on a lock: the index did not serialize the inserts");
     }
 
     private UUID insertUser() {

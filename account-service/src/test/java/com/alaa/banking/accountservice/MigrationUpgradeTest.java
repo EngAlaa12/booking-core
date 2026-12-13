@@ -47,6 +47,10 @@ class MigrationUpgradeTest {
                 .isEqualTo(1);
         assertThat(jdbcTemplate.queryForList("SELECT code FROM " + SCHEMA + ".currencies ORDER BY code", String.class))
                 .containsExactly("AED", "USD");
+        assertThat(jdbcTemplate.queryForList(
+                "SELECT indexname FROM pg_indexes WHERE schemaname = ? AND tablename = 'accounts'",
+                String.class, SCHEMA))
+                .contains("uq_accounts_owner_currency_type_open", "ix_accounts_user_created");
     }
 
     private FluentConfiguration flyway() {

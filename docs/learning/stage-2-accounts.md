@@ -98,6 +98,12 @@ caller and return 403 on a mismatch. The 403 confirms the id exists: that is
 enumeration and the start of an IDOR (insecure direct object reference)
 attack. A future endpoint that forgets the comparison leaks the data outright.
 
+**Second mistake (found in review).** By default, Jackson accepts a JSON
+number for an enum and reads it as the constant's position, so
+`"type": 1` meant SAVINGS. Test the shapes a client can send (number,
+object, array), not only wrong strings. Reordering the enum would also have
+silently changed what `1` means.
+
 **Interview questions**
 1. *Why not check "does an open account exist?" before inserting?*
    Under READ COMMITTED, two transactions cannot see each other's

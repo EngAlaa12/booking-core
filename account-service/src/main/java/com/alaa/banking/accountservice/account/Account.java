@@ -51,6 +51,10 @@ public class Account {
     @Column(nullable = false)
     private Long version;
 
+    /**
+     * Set from the application clock, as for users. The list is ordered by it, so with several
+     * instances the order follows their clocks; {@code id} only breaks exact ties.
+     */
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
