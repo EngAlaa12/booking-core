@@ -118,3 +118,20 @@ Content-Type: application/json
   "type": "SYSTEM",
   "currency": "aed"
 }
+
+### 14. List my accounts
+# Expect: 200 OK, JSON array (all statuses, oldest first); [] for a new user
+GET {{baseUrl}}/api/v1/accounts
+Authorization: Bearer {{token}}
+
+### 15. Get one account
+# Paste an id from step 10 or 14. Expect: 200 OK with the account.
+# Another user's id or an unknown id: 404 "Account not found" (same response).
+@accountId = PASTE_ACCOUNT_ID_HERE
+GET {{baseUrl}}/api/v1/accounts/{{accountId}}
+Authorization: Bearer {{token}}
+
+### 16. Get with an id that is not a UUID
+# Expect: 400 Bad Request
+GET {{baseUrl}}/api/v1/accounts/not-a-uuid
+Authorization: Bearer {{token}}

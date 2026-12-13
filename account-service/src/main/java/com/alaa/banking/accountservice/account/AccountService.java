@@ -1,10 +1,12 @@
 package com.alaa.banking.accountservice.account;
 
+import com.alaa.banking.accountservice.common.error.AccountNotFoundException;
 import com.alaa.banking.accountservice.common.error.DuplicateAccountException;
 import com.alaa.banking.accountservice.common.error.UnsupportedCurrencyException;
 import com.alaa.banking.accountservice.currency.Currency;
 import com.alaa.banking.accountservice.currency.CurrencyRepository;
 import com.alaa.banking.accountservice.user.ActiveUserService;
+import java.util.List;
 import java.util.UUID;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -52,6 +54,25 @@ public class AccountService {
             }
             throw ex; // any other integrity failure is a bug, never a conflict
         }
+    }
+
+    /** The caller's accounts of every status, oldest first. */
+    @Transactional(readOnly = true)
+    public List<AccountResponse> list(UUID userId) {
+        activeUserService.requireActive(userId);
+        return accountRepository.findByUserIdOrderByCreatedAtAscIdAsc(userId).stream()
+                .map(AccountResponse::from)
+                .toList();
+    }
+
+    /** One of the caller's accounts; 404 when it is missing or owned by someone else. */
+    @Transactional(readOnly = true)
+    public AccountResponse get(UUID userId, UUID accountId) {
+        activeUserService.requireActive(userId);
+        // LEARN(stage2): owner-scoped lookup: ownership is part of the query, so "not yours" and "not found" are one 404.
+        return accountRepository.findByIdAndUserId(accountId, userId)
+                .map(AccountResponse::from)
+                .orElseThrow(AccountNotFoundException::new);
     }
 
     private void requireActiveCurrency(String code) {

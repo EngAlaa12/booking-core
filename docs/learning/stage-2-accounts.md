@@ -71,7 +71,47 @@ enough to stop enumeration. `login` returns the same 401 for an unknown email,
 a disabled user and a wrong password, but only the wrong password pays the
 BCrypt cost. The response time still reveals which case it was. The fix is
 to do the same work on every path, for example by matching against a dummy
-hash. This gap predates PR0 and is tracked as a proposed follow-up.
+hash. This gap predates PR0 and is tracked in #24.
+
+---
+
+## 2. Accounts: database-enforced uniqueness and owner-scoped reads (B1, B2)
+
+**Concept.** Two rules protect accounts:
+- "At most one open account per (user, currency, type)" is enforced by the
+  database (a partial unique index). It is not an application check that
+  runs first.
+- "You can only see your own accounts" is part of every query
+  (`WHERE id = ? AND user_id = ?`). It is not a check made after loading the
+  row.
+
+**Scenario.**
+- A user double-clicks "Open account". Both requests pass every Java check,
+  both INSERT, and the index lets only one commit. The other gets 409
+  `duplicate-account`, never a second account and never a 500.
+  `AccountControllerTest` sends 8 such requests at once.
+- Someone changes the id in `GET /api/v1/accounts/{id}` to another user's
+  account id. They get the same 404 as for an id that does not exist.
+
+**Mistake to avoid.** Load by id, then compare `account.getUserId()` with the
+caller and return 403 on a mismatch. The 403 confirms the id exists: that is
+enumeration and the start of an IDOR (insecure direct object reference)
+attack. A future endpoint that forgets the comparison leaks the data outright.
+
+**Interview questions**
+1. *Why not check "does an open account exist?" before inserting?*
+   Under READ COMMITTED, two transactions cannot see each other's
+   uncommitted rows, so both checks pass. Only a unique constraint sees both
+   inserts. The pre-check would save one round trip in the rare duplicate
+   case and add a second code path, so it was left out.
+2. *Why `saveAndFlush` rather than `save` in `create`?*
+   `save` may defer the INSERT to commit, after the method has returned, so
+   the `try/catch` that maps the index violation to 409 never sees it.
+   Flushing sends the INSERT inside the `try`.
+3. *404 or 403 for another user's resource?*
+   404 when the caller must not learn that the resource exists, as here.
+   403 when the existence is already known and the caller lacks permission,
+   as with a disabled user on their own resources.
 
 ---
 
@@ -100,7 +140,7 @@ Alaa asked the agent to write these core pieces in Stage 2. Each is marked
 
 ### 2. AccountService.create: check order and translating the race into 409
 
-- **Where:** `account-service/src/main/java/com/alaa/banking/accountservice/account/AccountService.java:41`
+- **Where:** `account-service/src/main/java/com/alaa/banking/accountservice/account/AccountService.java:43`
   (`create`, `isDuplicateAccountViolation`).
 - **Concept:** a write use case checks *who* first (`requireActive`), then
   *what* (the currency is known and active), then writes. The database
@@ -121,3 +161,21 @@ Alaa asked the agent to write these core pieces in Stage 2. Each is marked
   after `create` has returned. The catch block never sees the violation. It
   surfaces as a plain integrity error, the catch-all handler turns it into a
   500, and a double-click shows the client a server error instead of 409.
+
+### 3. Owner-scoped lookup: "not yours" and "not found" are one 404
+
+- **Where:** `account-service/src/main/java/com/alaa/banking/accountservice/account/AccountService.java:72`
+  (`get`), using `AccountRepository.findByIdAndUserId`.
+- **Concept:** authorization is part of the query. The repository returns
+  an account only when both its id and its owner match the caller, so the
+  service never holds another user's account.
+- **Why this solution:**
+  - One query, one code path, and the same response body whether the id is
+    unknown or owned by someone else. `AccountControllerTest` compares the
+    two bodies field by field.
+  - The repository Javadoc tells callers to use the owner-scoped methods,
+    and no request path uses a bare `findById`.
+- **A wrong alternative:** `findById(id)`, then `if (!account.getUserId()
+  .equals(userId)) throw new AccessDeniedException()`. It returns 403 for
+  real ids and 404 for fake ones, so an attacker can tell which ids exist.
+  It also relies on every future endpoint remembering the comparison.

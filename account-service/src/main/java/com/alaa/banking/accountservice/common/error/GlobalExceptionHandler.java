@@ -111,6 +111,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error", "Unexpected error");
     }
 
+    @ExceptionHandler(AccountNotFoundException.class)
+    ProblemDetail handleAccountNotFound(AccountNotFoundException ex) {
+        return problem(HttpStatus.NOT_FOUND, "Account not found", ex.getMessage());
+    }
+
     @ExceptionHandler(DuplicateAccountException.class)
     ProblemDetail handleDuplicateAccount(DuplicateAccountException ex) {
         return typedProblem(ProblemTypes.DUPLICATE_ACCOUNT, HttpStatus.CONFLICT, "Account already exists",

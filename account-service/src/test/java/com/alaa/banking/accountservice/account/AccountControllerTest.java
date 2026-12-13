@@ -36,7 +36,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * End-to-end behavior of {@code /api/v1/accounts} (docs/features/stage2-accounts.md §3): real HTTP,
+ * End-to-end behavior of {@code /api/v1/accounts} (B1 create, B2 read) (docs/features/stage2-accounts.md §3): real HTTP,
  * real security filter chain, real PostgreSQL.
  */
 @Import(TestcontainersConfiguration.class)
@@ -265,6 +265,114 @@ class AccountControllerTest {
         assertThat(countAccounts(caller.userId())).isEqualTo(1);
     }
 
+    // --- GET /api/v1/accounts ---
+
+    @Test
+    void shouldListOwnAccountsOfEveryStatusOldestFirst() {
+        Caller caller = registerAndLogin();
+        String first = createdId(caller, "{\"type\":\"CHECKING\",\"currency\":\"AED\"}");
+        String second = createdId(caller, "{\"type\":\"SAVINGS\",\"currency\":\"AED\"}");
+        String third = createdId(caller, "{\"type\":\"CHECKING\",\"currency\":\"USD\"}");
+        jdbcTemplate.update("UPDATE accounts SET status = 'CLOSED' WHERE id = ?", UUID.fromString(second));
+
+        ResponseEntity<List> response = restTemplate.exchange(ACCOUNTS, HttpMethod.GET,
+                new HttpEntity<>(caller.headers()), List.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        List<Map<String, Object>> accounts = response.getBody();
+        assertThat(accounts).extracting(account -> account.get("id")).containsExactly(first, second, third);
+        assertThat(accounts).extracting(account -> account.get("status")).containsExactly("ACTIVE", "CLOSED", "ACTIVE");
+        assertThat(accounts).allSatisfy(account ->
+                assertThat(account).containsOnlyKeys("id", "type", "currency", "status", "createdAt"));
+    }
+
+    @Test
+    void shouldListEmptyArrayAndNeverOtherUsersAccounts() {
+        Caller owner = registerAndLogin();
+        Caller other = registerAndLogin();
+        createdId(owner, "{\"type\":\"CHECKING\",\"currency\":\"AED\"}");
+
+        ResponseEntity<List> response = restTemplate.exchange(ACCOUNTS, HttpMethod.GET,
+                new HttpEntity<>(other.headers()), List.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isEmpty();
+    }
+
+    @Test
+    void shouldReturnUnauthorizedWhenListingWithoutToken() {
+        ResponseEntity<Map> response = restTemplate.getForEntity(ACCOUNTS, Map.class);
+
+        assertProblem(response, HttpStatus.UNAUTHORIZED, ACCOUNTS);
+    }
+
+    @Test
+    void shouldReturnForbiddenWhenDisabledUserListsAccounts() {
+        Caller caller = registerAndLogin();
+        jdbcTemplate.update("UPDATE users SET status = 'DISABLED' WHERE id = ?", caller.userId());
+
+        ResponseEntity<Map> response = restTemplate.exchange(ACCOUNTS, HttpMethod.GET,
+                new HttpEntity<>(caller.headers()), Map.class);
+
+        assertProblem(response, HttpStatus.FORBIDDEN, ACCOUNTS);
+        assertThat(response.getBody()).containsEntry("title", "User not active");
+    }
+
+    // --- GET /api/v1/accounts/{id} ---
+
+    @Test
+    void shouldReturnOwnAccountById() {
+        Caller caller = registerAndLogin();
+        Map<String, Object> created = create(caller, "{\"type\":\"SAVINGS\",\"currency\":\"USD\"}").getBody();
+
+        ResponseEntity<Map> response = get(caller, ACCOUNTS + "/" + created.get("id"));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isEqualTo(created);
+    }
+
+    /**
+     * Probing another user's account id must look exactly like probing an id that does not exist,
+     * so the API never confirms that an id is real (no IDOR, no enumeration).
+     */
+    @Test
+    void shouldReturnSameNotFoundForAnotherUsersAccountAsForUnknownId() {
+        Caller owner = registerAndLogin();
+        Caller other = registerAndLogin();
+        String ownersAccount = createdId(owner, "{\"type\":\"CHECKING\",\"currency\":\"AED\"}");
+        String unknownAccount = UUID.randomUUID().toString();
+
+        ResponseEntity<Map> notOwned = get(other, ACCOUNTS + "/" + ownersAccount);
+        ResponseEntity<Map> unknown = get(other, ACCOUNTS + "/" + unknownAccount);
+
+        assertProblem(notOwned, HttpStatus.NOT_FOUND, ACCOUNTS + "/" + ownersAccount);
+        assertProblem(unknown, HttpStatus.NOT_FOUND, ACCOUNTS + "/" + unknownAccount);
+        assertThat(notOwned.getBody()).containsEntry("title", "Account not found");
+        notOwned.getBody().remove("instance");
+        unknown.getBody().remove("instance");
+        assertThat(notOwned.getBody()).isEqualTo(unknown.getBody());
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenIdIsNotUuid() {
+        Caller caller = registerAndLogin();
+
+        ResponseEntity<Map> response = get(caller, ACCOUNTS + "/not-a-uuid");
+
+        assertProblem(response, HttpStatus.BAD_REQUEST, ACCOUNTS + "/not-a-uuid");
+    }
+
+    @Test
+    void shouldReturnForbiddenWhenDisabledUserGetsOwnAccount() {
+        Caller caller = registerAndLogin();
+        String id = createdId(caller, "{\"type\":\"CHECKING\",\"currency\":\"AED\"}");
+        jdbcTemplate.update("UPDATE users SET status = 'DISABLED' WHERE id = ?", caller.userId());
+
+        ResponseEntity<Map> response = get(caller, ACCOUNTS + "/" + id);
+
+        assertProblem(response, HttpStatus.FORBIDDEN, ACCOUNTS + "/" + id);
+    }
+
     // --- helpers ---
 
     private record Caller(UUID userId, String token) {
@@ -291,6 +399,16 @@ class AccountControllerTest {
         HttpHeaders headers = caller.headers();
         headers.setContentType(MediaType.APPLICATION_JSON);
         return restTemplate.postForEntity(ACCOUNTS, new HttpEntity<>(json, headers), Map.class);
+    }
+
+    private String createdId(Caller caller, String json) {
+        ResponseEntity<Map> response = create(caller, json);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        return (String) response.getBody().get("id");
+    }
+
+    private ResponseEntity<Map> get(Caller caller, String path) {
+        return restTemplate.exchange(path, HttpMethod.GET, new HttpEntity<>(caller.headers()), Map.class);
     }
 
     @SuppressWarnings("unchecked")

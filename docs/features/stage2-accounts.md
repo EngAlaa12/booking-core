@@ -1,7 +1,8 @@
 # Stage 2 – Accounts (B1, B2): feature spec
 
-- **Status:** In progress on `feature/stage2-accounts` (one branch and
-  one PR, one commit per step: schema, B1, B2). Design is in
+- **Status:** Implemented on `feature/stage2-accounts` (2026-12-14), in
+  review. One branch and one PR, one commit per step: schema, B1, B2. Section
+  6 keeps the original PR split for reference. Design is in
   [ADR-0004](../adr/0004-account-model.md) and
   [ADR-0005](../adr/0005-user-status-recheck.md), both Accepted. PR0 (#17)
   is in #22.
@@ -111,9 +112,8 @@ Request body: `{"type": "CHECKING", "currency": "AED"}`
 
 The full catalogue of typed problems is in
 [`docs/api/problem-types.md`](../api/problem-types.md). `AccountControllerTest`
-proves the unknown-enum 400. The non-UUID id 400 (from
-`ResponseEntityExceptionHandler`'s `TypeMismatchException` handling) is proven
-with B2.
+proves the unknown-enum 400 and the non-UUID id 400. The non-UUID case uses
+`ResponseEntityExceptionHandler`'s `TypeMismatchException` handling.
 
 ## 5. Failure and concurrency scenarios
 
