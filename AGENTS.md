@@ -29,6 +29,16 @@ proactively, explain priorities, and recommend concrete next steps within scope.
 
 ## Workflow for each increment
 
+**Lean workflow (from 2026-12-14; takes precedence where it differs below):**
+- One branch and one PR per stage slice, one commit per step. Split PRs only
+  for risky ledger/money work.
+- Decide routine details autonomously. Create issues, milestones and comments
+  directly, without drafts.
+- Ask only about API contracts, DB schema, ADRs, status codes, security, or
+  deviations from the agreed plan.
+- Run the code-reviewer agent once, before the PR. Write one learning note
+  per stage.
+
 1. Define one small behavior, its scope and acceptance criteria.
 2. Explain the relevant concepts, reasonable alternatives, recommendation and
    trade-offs. Include failure cases and service/data ownership where relevant.
@@ -64,7 +74,7 @@ After code:
 - "How to verify": exact manual checks (Postman/curl, expected status
   and body) plus which tests prove it.
 - 3 interview questions with short model answers.
-- Append a short note to docs/learning/<stage>.md
+- Once per stage, add a short note to docs/learning/<stage>.md
   (concept, scenario, mistake to avoid).
 Keep it concise; ask before going deep into tools I didn't ask about.
 

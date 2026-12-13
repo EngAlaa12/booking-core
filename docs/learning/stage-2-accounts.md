@@ -72,3 +72,28 @@ a disabled user and a wrong password, but only the wrong password pays the
 BCrypt cost. The response time still reveals which case it was. The fix is
 to do the same work on every path, for example by matching against a dummy
 hash. This gap predates PR0 and is tracked as a proposed follow-up.
+
+---
+
+## To study (LEARN(stage2))
+
+Alaa asked the agent to write these core pieces in Stage 2. Each is marked
+`LEARN(stage2)` in the code. Study them after the stage.
+
+### 1. Partial unique index: one open account per (user, currency, type)
+
+- **Where:** `account-service/src/main/resources/db/migration/V3__create_accounts_table.sql:23`
+  (`uq_accounts_owner_currency_type_open`).
+- **Concept:** a unique index that covers only some rows, here
+  `WHERE status <> 'CLOSED'`. Uniqueness then applies only to open accounts.
+- **Why this solution:**
+  - Only the database sees every concurrent insert. Two requests that both
+    pass a "no account yet" check still collide on the index, and the
+    second one waits for the first transaction, then fails. The service
+    turns that failure into 409.
+  - The predicate names the one status that frees the slot (CLOSED), so
+    FROZEN and any status added later are treated as open by default.
+- **A wrong alternative:** `WHERE status = 'ACTIVE'`. A FROZEN account would
+  stop blocking, so a user could open a second CHECKING/AED account beside a
+  frozen one. Every new status would also be unprotected until someone
+  remembered to add it to the predicate.

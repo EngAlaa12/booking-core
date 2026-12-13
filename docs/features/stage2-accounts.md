@@ -1,8 +1,10 @@
 # Stage 2 – Accounts (B1, B2): feature spec
 
-- **Status:** Planned. Design is in [ADR-0004](../adr/0004-account-model.md)
-  and [ADR-0005](../adr/0005-user-status-recheck.md), both Proposed.
-  **No code is implemented yet.**
+- **Status:** In progress on `feature/stage2-accounts` (one branch and
+  one PR, one commit per step: schema, B1, B2). Design is in
+  [ADR-0004](../adr/0004-account-model.md) and
+  [ADR-0005](../adr/0005-user-status-recheck.md), both Accepted. PR0 (#17)
+  is in #22.
 - **Date:** 2026-12-11
 - **Service:** account-service. All endpoints are under `/api/v1/accounts`
   and require a Bearer token.
