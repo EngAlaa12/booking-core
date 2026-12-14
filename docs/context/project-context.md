@@ -71,8 +71,9 @@ added since. Recheck before relying on it.
 - Integration test source covers registration, duplicate/invalid requests,
   login, protected access and JWKS; Testcontainers provisions Postgres and Kafka.
 - `users.status` is ACTIVE or DISABLED; no API changes it. Login rejects
-  non-ACTIVE users, but authenticated endpoints do not re-check status yet
-  (`/me` returns 200 for a DISABLED user; issue #17, ADR-0005).
+  non-ACTIVE users with the generic 401. Authenticated endpoints re-check the
+  caller through `ActiveUserService.requireActive`: missing user → 401,
+  non-ACTIVE → 403 "User not active" (#17, ADR-0005; `/me` is the only one so far).
 - Accounts, ledger, idempotency, outbox, notification delivery and gateway routing
   are not implemented. Other services are scaffolds.
 - Compose starts Postgres 17, Kafka 3.9.1 KRaft and Mailpit only; there are no
@@ -188,15 +189,37 @@ Keep suggested work clearly separate from approved work.
 
 ## Session handover
 
-**Current stage: Stage 2 · Plan (2026-12-11).** Stage 2 code is not yet
-authorized, and this note does not authorize any implementation.
+**Current stage: Stage 2 · PR0 (#17) in review (2026-12-13).** Only PR0 is
+authorized. This note does not authorize PR1–PR3.
+
+**PR0, branch `fix/17-reject-inactive-users` (2026-12-13):**
+- Added `user/ActiveUserService.requireActive` (body written by Alaa) and
+  `UserNotActiveException` → 403 "User not active". `/me` now goes through
+  the check.
+- Tests written first:
+  - `ActiveUserServiceTest` (unit);
+  - `AuthControllerTest`: disabled user → 403 on `/me`; a disabled user's
+    login gives the same 401 as a wrong password.
+- Checks: `./mvnw -B -pl account-service verify` passed 24/24 with Alaa's
+  implementation (2026-12-13). Before that, the stub failed 8 tests as
+  expected.
+- Docs:
+  - ADR-0005 Accepted;
+  - ADR-0002 Consequences link to ADR-0005;
+  - README API table updated;
+  - `docs/learning/stage-2-accounts.md` added.
+- Observed baseline updated for the re-check.
+- Code review (2026-12-13): no blockers. README wording fixed: the re-check is
+  opt-in per use case, not a guarantee. Known gap, not caused by this PR:
+  login skips BCrypt for unknown or disabled users, so response time can
+  reveal account state even though the body is identical. Proposed for a
+  separate issue; not authorized.
 
 Start future sessions by reading this file, the README and relevant code.
 Record accepted decisions as ADRs and update the observed baseline after
 completed increments.
 
-**This session (2026-12-11), docs only, on branch
-`docs/stage2-accounts-design`:**
+**Plan session (2026-12-11), docs only, merged as PR #18 on 2026-12-12:**
 - Recorded the architecture-session decisions:
   - [ADR-0004](../adr/0004-account-model.md) (account model), Proposed;
   - [ADR-0005](../adr/0005-user-status-recheck.md) (user status re-check,
@@ -207,14 +230,12 @@ completed increments.
 - Added a status note to the brief. Its body is unchanged.
 - No application tests were run (docs only).
 
-**PR plan** (milestone "Stage 2 - Accounts"):
+**PR plan** (milestone "Stage 2 - Accounts", created 2026-12-12):
 - PR0: #17, ACTIVE-user check;
-- PR1: schema;
-- PR2: B1 create;
-- PR3: B2 read.
-
-The GitHub milestone, the new issues and the move of #17 into the milestone
-are drafted but **not created**.
+- PR1: #19, schema (no `(user_id, created_at)` index without a measured need);
+- PR2: #20, B1 create (adds `docs/api/problem-types.md` and the Postman
+  requests; decides whether an invalid enum returns `errors[]`);
+- PR3: #21, B2 read.
 
 **Open items found while re-verifying:**
 - Issue #9 is still open although PR #16 delivered it. Close it.
@@ -225,9 +246,8 @@ are drafted but **not created**.
   confirmation before PR1.
 
 **Next gate:**
-1. Review and merge the docs PR.
-2. Approve the GitHub drafts.
-3. Then PR0.
+1. Review and merge the PR0 pull request.
+2. Then PR1 (#19), explained first.
 
 Stage 1 history follows.
 

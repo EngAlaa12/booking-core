@@ -1,6 +1,6 @@
 # ADR-0005: Re-checking user status on authenticated requests
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-13, with PR0 for #17; proposed 2026-12-11)
 - **Date:** 2026-12-11
 
 ## Context

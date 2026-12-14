@@ -47,6 +47,11 @@ inter-service call.
   example, status re-check rules or a "closing" state). This is unresolved.
 - **Open:** how identity is propagated (gateway-verified JWT versus an
   internal service token) is still decided separately.
+- **Owner status (added 2026-12-13):** the validation response also carries
+  the account owner's user status, so postings fail for a non-ACTIVE owner.
+  account-service itself re-checks the caller on every authenticated
+  endpoint. See [ADR-0005](0005-user-status-recheck.md); the transaction-service
+  side is implemented with the Stage 3 ledger.
 
 ## References
 

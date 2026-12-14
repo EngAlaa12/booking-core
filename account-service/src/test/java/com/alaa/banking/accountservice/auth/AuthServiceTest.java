@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 
 import com.alaa.banking.accountservice.common.error.InvalidCredentialsException;
 import com.alaa.banking.accountservice.security.TokenService;
+import com.alaa.banking.accountservice.user.ActiveUserService;
 import com.alaa.banking.accountservice.user.User;
 import com.alaa.banking.accountservice.user.UserRepository;
 import java.util.Optional;
@@ -14,12 +15,16 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-/** Unit tests for the current-user use case, without HTTP or a database. */
+/**
+ * Unit tests for the current-user use case, without HTTP or a database. The status re-check is
+ * the real {@link ActiveUserService}, so these tests cover how {@code /me} behaves.
+ */
 class AuthServiceTest {
 
     private final UserRepository userRepository = mock(UserRepository.class);
     private final AuthService authService = new AuthService(
-            userRepository, mock(PasswordEncoder.class), mock(TokenService.class));
+            userRepository, mock(PasswordEncoder.class), mock(TokenService.class),
+            new ActiveUserService(userRepository));
 
     @Test
     void shouldReturnProfileWhenUserExists() {
