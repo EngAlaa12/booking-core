@@ -70,3 +70,68 @@ Authorization: Bearer {{token}}
 
 ### 9. Fetch the public JWKS
 GET {{baseUrl}}/.well-known/jwks.json
+
+### --- Accounts (Stage 2). Uses @token from step 8. ---
+
+### 10. Create an account
+# Expect: 201 Created, Location: /api/v1/accounts/{id},
+# body with id/type/currency/status=ACTIVE/createdAt
+POST {{baseUrl}}/api/v1/accounts
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "type": "CHECKING",
+  "currency": "AED"
+}
+
+### 11. Create the same account again
+# Expect: 409, type tag:engalaa12.github.io,2026:problems/duplicate-account
+POST {{baseUrl}}/api/v1/accounts
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "type": "CHECKING",
+  "currency": "AED"
+}
+
+### 12. Create with an unsupported currency
+# Expect: 422, type tag:engalaa12.github.io,2026:problems/unsupported-currency
+POST {{baseUrl}}/api/v1/accounts
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "type": "CHECKING",
+  "currency": "EUR"
+}
+
+### 13. Create with an unknown type and a lowercase currency
+# Expect: 400, errors[] with field "type" (must be one of CHECKING, SAVINGS).
+# The currency is not reported: the request fails while reading the JSON, before validation.
+POST {{baseUrl}}/api/v1/accounts
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "type": "SYSTEM",
+  "currency": "aed"
+}
+
+### 14. List my accounts
+# Expect: 200 OK, JSON array (all statuses, oldest first); [] for a new user
+GET {{baseUrl}}/api/v1/accounts
+Authorization: Bearer {{token}}
+
+### 15. Get one account
+# Paste an id from step 10 or 14. Expect: 200 OK with the account.
+# Another user's id or an unknown id: 404 "Account not found" (same response).
+@accountId = PASTE_ACCOUNT_ID_HERE
+GET {{baseUrl}}/api/v1/accounts/{{accountId}}
+Authorization: Bearer {{token}}
+
+### 16. Get with an id that is not a UUID
+# Expect: 400 Bad Request
+GET {{baseUrl}}/api/v1/accounts/not-a-uuid
+Authorization: Bearer {{token}}

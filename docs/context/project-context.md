@@ -73,9 +73,19 @@ added since. Recheck before relying on it.
 - `users.status` is ACTIVE or DISABLED; no API changes it. Login rejects
   non-ACTIVE users with the generic 401. Authenticated endpoints re-check the
   caller through `ActiveUserService.requireActive`: missing user → 401,
-  non-ACTIVE → 403 "User not active" (#17, ADR-0005; `/me` is the only one so far).
-- Accounts, ledger, idempotency, outbox, notification delivery and gateway routing
-  are not implemented. Other services are scaffolds.
+  non-ACTIVE → 403 "User not active" (#17, ADR-0005: `/me` and every
+  `/api/v1/accounts` endpoint).
+- Stage 2 accounts (branch `feature/stage2-accounts`, 2026-12-14; recheck
+  after merge):
+  - account-service owns `currencies` (V2) and `accounts` (V3).
+  - Endpoints: `POST /api/v1/accounts`, `GET /api/v1/accounts`,
+    `GET /api/v1/accounts/{id}`.
+  - At most one non-CLOSED account per (user, currency, type), enforced by a
+    partial unique index.
+  - No balance, close or freeze yet, and no endpoint changes an account's
+    status.
+- Ledger, idempotency, outbox, notification delivery and gateway routing are
+  not implemented. Other services are scaffolds.
 - Compose starts Postgres 17, Kafka 3.9.1 KRaft and Mailpit only; there are no
   application build definitions in the current Compose file. Redis is not present.
 - Postgres host port is **54322**, container port 5432. Initialization creates
@@ -189,31 +199,55 @@ Keep suggested work clearly separate from approved work.
 
 ## Session handover
 
-**Current stage: Stage 2 · PR0 (#17) in review (2026-12-13).** Only PR0 is
-authorized. This note does not authorize PR1–PR3.
+**Current stage: Stage 2 complete, in review (2026-12-14).** Branch
+`feature/stage2-accounts`, one PR into `dev`. Stage 3 is not authorized.
 
-**PR0, branch `fix/17-reject-inactive-users` (2026-12-13):**
-- Added `user/ActiveUserService.requireActive` (body written by Alaa) and
-  `UserNotActiveException` → 403 "User not active". `/me` now goes through
-  the check.
-- Tests written first:
-  - `ActiveUserServiceTest` (unit);
-  - `AuthControllerTest`: disabled user → 403 on `/me`; a disabled user's
-    login gives the same 401 as a wrong password.
-- Checks: `./mvnw -B -pl account-service verify` passed 24/24 with Alaa's
-  implementation (2026-12-13). Before that, the stub failed 8 tests as
-  expected.
-- Docs:
-  - ADR-0005 Accepted;
-  - ADR-0002 Consequences link to ADR-0005;
-  - README API table updated;
-  - `docs/learning/stage-2-accounts.md` added.
-- Observed baseline updated for the re-check.
-- Code review (2026-12-13): no blockers. README wording fixed: the re-check is
-  opt-in per use case, not a guarantee. Known gap, not caused by this PR:
-  login skips BCrypt for unknown or disabled users, so response time can
-  reveal account state even though the body is identical. Proposed for a
-  separate issue; not authorized.
+**Workflow change (2026-12-14):** lean workflow recorded in AGENTS.md. One
+branch and PR per stage slice. Only API contracts, schema, ADRs, status codes,
+security and plan deviations need Alaa's approval. For Stage 2, Alaa asked the
+agent to write the TODO(human) parts. They are marked `LEARN(stage2)` and
+listed under "To study" in `docs/learning/stage-2-accounts.md`.
+
+**Stage 2, branch `feature/stage2-accounts` (2026-12-14), three commits:**
+1. **Schema (#19).**
+   - V2 creates `currencies`, seeded with AED and USD.
+   - V3 creates `accounts` with CHECKs, FKs (`ON DELETE RESTRICT`), `version`,
+     the partial unique index `uq_accounts_owner_currency_type_open`
+     (`WHERE status <> 'CLOSED'`) and `ix_accounts_user_created`.
+   - ADR-0004 Accepted.
+   - `AccountSchemaTest`; `MigrationUpgradeTest` (upgrade from V1).
+2. **B1 create (#20).**
+   - `POST /api/v1/accounts`: 201 with a `Location` header.
+   - 409 `duplicate-account` and 422 `unsupported-currency`, both with
+     `tag:` problem types (ADR-0004 decision 5, `docs/api/problem-types.md`).
+   - An unknown enum value returns `errors[]` (option b).
+   - A user disabled after login gets 403 and nothing is persisted (#17 AC 3).
+   - The concurrency test sends 8 identical creates: one 201, seven 409.
+   - `.http` and Postman requests added.
+3. **B2 read (#21).**
+   - `GET /api/v1/accounts`: all statuses, oldest first.
+   - `GET /api/v1/accounts/{id}`: an account owned by someone else gets the
+     same 404 as an unknown id; a non-UUID id gets 400.
+- **Code review (2026-12-14):** no blockers. A fourth commit fixes:
+  - a contract bug found while checking a review nit: `"type": 0` or `1`
+    created an account, because Jackson read the number as the enum's
+    position. Fixed with `fail-on-numbers-for-enums` in `application.yml`;
+  - a non-UUID id echoed the raw value in `detail`;
+  - the schema race test now proves the lock wait through
+    `pg_stat_activity`;
+  - small test and spec gaps.
+  Not changed: the reviewer suggested moving the AGENTS.md workflow change out
+  of this PR, but Alaa asked for it to be recorded here.
+- **Checks:** `./mvnw -B -pl account-service verify` passed 78/78 on
+  2026-12-14. Each commit was green when made (39, 64, 72, 78).
+- **Base:** branched from the #22 tip because #22 was not merged yet. The
+  PR diff includes #22's commits until #22 is merged into `dev`.
+
+**PR0 (#17), PR #22, branch `fix/17-reject-inactive-users` (2026-12-13):**
+- `ActiveUserService.requireActive` (written by Alaa): a missing user gets
+  401, a non-ACTIVE user gets 403. `/me` uses it. ADR-0005 Accepted.
+- AC 4 moved to #23 (milestone Stage 3 - Ledger). The login timing leak is
+  #24 (milestone Stage 1 - Hardening).
 
 Start future sessions by reading this file, the README and relevant code.
 Record accepted decisions as ADRs and update the observed baseline after
@@ -230,24 +264,28 @@ completed increments.
 - Added a status note to the brief. Its body is unchanged.
 - No application tests were run (docs only).
 
-**PR plan** (milestone "Stage 2 - Accounts", created 2026-12-12):
+**Original PR plan** (milestone "Stage 2 - Accounts", created 2026-12-12). It
+was superseded on 2026-12-14 by one branch with one commit per step:
 - PR0: #17, ACTIVE-user check;
-- PR1: #19, schema (no `(user_id, created_at)` index without a measured need);
-- PR2: #20, B1 create (adds `docs/api/problem-types.md` and the Postman
-  requests; decides whether an invalid enum returns `errors[]`);
+- PR1: #19, schema;
+- PR2: #20, B1 create;
 - PR3: #21, B2 read.
+The `(user_id, created_at)` index was kept (decided 2026-12-14), and the enum
+`errors[]` question was decided as option b.
 
 **Open items found while re-verifying:**
 - Issue #9 is still open although PR #16 delivered it. Close it.
 - README stage numbering lists Idempotency as Stage 4 (`README.md`, Project
   status), but this file defers idempotency to Stage 3. Reconcile when the
   README is next edited.
-- ADR-0004's proposed detail (`accounts.user_id` FK to `users`) needs
-  confirmation before PR1.
+- Resolved 2026-12-14: ADR-0004's FK and `@Version` details were accepted
+  with the schema.
 
 **Next gate:**
-1. Review and merge the PR0 pull request.
-2. Then PR1 (#19), explained first.
+1. Alaa merges #22, then reviews and merges the Stage 2 PR.
+2. Close #19, #20 and #21 on merge. #17 stays open until #22 is merged; AC 4
+   continues in #23.
+3. Stage 3 (ledger) is not authorized. Start it explain-first.
 
 Stage 1 history follows.
 

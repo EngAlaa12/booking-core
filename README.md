@@ -148,13 +148,16 @@ curl -i http://localhost:8081/api/v1/auth/me \
 curl -i http://localhost:8081/.well-known/jwks.json
 ```
 
-### API reference (Stage 1)
+### API reference (Stages 1–2)
 
 | Method | Path | Auth required | Success | Failure cases |
 |---|---|---|---|---|
 | `POST` | `/api/v1/auth/register` | No | `201 Created` | `400` invalid email/password or malformed JSON, `409` email already registered |
 | `POST` | `/api/v1/auth/login` | No | `200 OK` + access token | `401` wrong password, unknown email or inactive user (same response for all three) |
 | `GET` | `/api/v1/auth/me` | Yes (Bearer token) | `200 OK` + profile | `401` missing/invalid/expired token or user no longer exists, `403` user not active |
+| `POST` | `/api/v1/accounts` | Yes (Bearer token) | `201 Created` + account, `Location` header | `400` missing/invalid field, lowercase currency or unknown type (with `errors[]`), or malformed JSON; `401` as above; `403` user not active; `409` open account with the same type and currency; `422` unknown or inactive currency |
+| `GET` | `/api/v1/accounts` | Yes (Bearer token) | `200 OK` + array of the caller's accounts (all statuses, oldest first; `[]` if none) | `401` as above, `403` user not active |
+| `GET` | `/api/v1/accounts/{id}` | Yes (Bearer token) | `200 OK` + account | `400` id is not a UUID, `401` as above, `403` user not active, `404` no such account **or** it belongs to another user (same response) |
 | `GET` | `/.well-known/jwks.json` | No | `200 OK` + public key set | — |
 | `GET` | `/actuator/health` | No | `200 OK` | — |
 
@@ -255,7 +258,7 @@ forces an ephemeral JWT key so results are the same on every machine.
 | Stage | Scope | Status |
 |---|---|---|
 | Stage 1 — Identity | Register, login, JWT issuance, protected endpoints | **Done** (`account-service`) |
-| Stage 2 — Accounts | Open account, list/view accounts | Not started |
+| Stage 2 — Accounts | Open account, list/view accounts | **Done** (`account-service`, in review) |
 | Stage 3 — Ledger | Deposit/withdraw/transfer, double-entry postings, concurrency safety | Not started |
 | Stage 4 — Idempotency | `Idempotency-Key` support for safe retries | Not started |
 | Stage 5 — Events | Transactional outbox, Kafka publishing | Not started |

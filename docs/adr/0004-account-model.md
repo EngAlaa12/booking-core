@@ -1,6 +1,6 @@
 # ADR-0004: Customer account model
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-14, with the Stage 2 schema; proposed 2026-12-11)
 - **Date:** 2026-12-11
 
 ## Context
@@ -43,8 +43,18 @@ Stage 3.
      `uq_accounts_owner_currency_type_open ... WHERE status <> 'CLOSED'`.
    - A violation, including the concurrent case, returns 409. It is
      translated the same way as `uq_users_email` (see `RegisterService`).
+5. **Problem types** (accepted 2026-12-14 with B1). Errors that clients
+   must tell apart get a stable `type` URI. The URI uses the `tag:` scheme
+   (RFC 4151), as RFC 9457 §3.1.1 allows: it identifies the problem without
+   promising a page at that address.
+   - Format: `tag:engalaa12.github.io,2026:problems/<kebab-case-name>`.
+   - The authority is the GitHub Pages domain of the EngAlaa12 account,
+     dated 2026 as RFC 4151 requires.
+   - A published value never changes. Other errors keep `about:blank`.
+   - Catalogue: [`docs/api/problem-types.md`](../api/problem-types.md).
+     Code: `common/error/ProblemTypes`.
 
-**Proposed detail (confirm before PR1):**
+**Details (accepted 2026-12-14 with the schema):**
 - `accounts.user_id` is a foreign key to `users(id)` with `ON DELETE
   RESTRICT`. Both tables live in `account_db`, owned by the same service.
 - The entity carries `@Version` (accepted 2026-12-03). It stays unused until
@@ -85,6 +95,13 @@ Stage 3.
 - **Stage 3 decision.** transaction-service will need currency minor units
   for postings. It could get them from its own copy of the reference data or
   through the [ADR-0002](0002-account-validation.md) call.
+- **Owner index.** PostgreSQL does not index referencing columns
+  automatically, and the partial unique index can serve only queries that
+  exclude CLOSED rows. V3 therefore adds `ix_accounts_user_created` on
+  `(user_id, created_at)`. It serves the `ON DELETE RESTRICT` check on
+  `users` and the owner's account list ordered by `created_at`, which
+  includes CLOSED accounts. The cost is one more index to maintain on each
+  insert. No performance measurement was made.
 - **Later status changes.** Closing (B4) and freezing (B5) must respect this
   index and `@Version`. They are designed together with the ledger (an
   ADR-0002 open item).

@@ -1,8 +1,11 @@
 # Stage 2 – Accounts (B1, B2): feature spec
 
-- **Status:** Planned. Design is in [ADR-0004](../adr/0004-account-model.md)
-  and [ADR-0005](../adr/0005-user-status-recheck.md), both Proposed.
-  **No code is implemented yet.**
+- **Status:** Implemented on `feature/stage2-accounts` (2026-12-14), in
+  review. One branch and one PR, one commit per step: schema, B1, B2. Section
+  6 keeps the original PR split for reference. Design is in
+  [ADR-0004](../adr/0004-account-model.md) and
+  [ADR-0005](../adr/0005-user-status-recheck.md), both Accepted. PR0 (#17)
+  is in #22.
 - **Date:** 2026-12-11
 - **Service:** account-service. All endpoints are under `/api/v1/accounts`
   and require a Bearer token.
@@ -63,10 +66,14 @@ Request body: `{"type": "CHECKING", "currency": "AED"}`
   - `type` or `currency` is missing or null.
   - `currency` does not match `^[A-Z]{3}$`, for example `"aed"`, `"US"` or
     `"12$"`. Codes are not upper-cased for the caller.
-- **400 without `errors[]`.**
-  - `type` is not `CHECKING` or `SAVINGS` (for example `"SYSTEM"`). Enum
-    binding fails before validation runs.
-  - The JSON is malformed.
+  - `type` is not the string `CHECKING` or `SAVINGS` (for example
+    `"SYSTEM"`, `1` or `{}`). Numbers are never read as enum positions
+    (`fail-on-numbers-for-enums`, found in review 2026-12-14). Enum
+    binding fails before validation runs, so `GlobalExceptionHandler`
+    reports it in the same shape: `{"field": "type", "message": "must be one
+    of CHECKING, SAVINGS"}`. The rejected value is not echoed (decided
+    2026-12-14, option b).
+- **400 without `errors[]`.** The JSON is malformed.
 - **422 `unsupported-currency`.** `currency` is well-formed but not in
   `currencies`, or is in it with `active = false`. No row is written.
 - **409 `duplicate-account`.** The user already has a non-CLOSED account with
@@ -98,19 +105,17 @@ Request body: `{"type": "CHECKING", "currency": "AED"}`
 
 | Status | When | `type` | `title` |
 |---|---|---|---|
-| 400 | Invalid field or currency format (with `errors[]`); bad enum value, malformed JSON, non-UUID id | `about:blank` | Validation failed / Bad Request |
+| 400 | Invalid field, currency format or enum value (with `errors[]`); malformed JSON, non-UUID id | `about:blank` | Validation failed / Bad Request |
 | 401 | Missing, invalid or expired token; user deleted after login | `about:blank` | Unauthorized / Invalid credentials |
 | 403 | User exists but is not ACTIVE | `about:blank` | User not active |
 | 404 | Account missing or not owned by the caller | `about:blank` | Account not found |
 | 409 | Open account with the same (user, currency, type) | `tag:engalaa12.github.io,2026:problems/duplicate-account` | Account already exists |
 | 422 | Currency unknown or inactive | `tag:engalaa12.github.io,2026:problems/unsupported-currency` | Unsupported currency |
 
-Two rows are ASSUMPTIONS until tests prove them:
-- the exact 400 for a non-UUID id (from `ResponseEntityExceptionHandler`'s
-  `TypeMismatchException` handling);
-- the 400 for an unknown enum value (from `HttpMessageNotReadableException`).
-
-PR3 and PR2 respectively cover them.
+The full catalogue of typed problems is in
+[`docs/api/problem-types.md`](../api/problem-types.md). `AccountControllerTest`
+proves the unknown-enum 400 and the non-UUID id 400. The non-UUID case uses
+`ResponseEntityExceptionHandler`'s `TypeMismatchException` handling.
 
 ## 5. Failure and concurrency scenarios
 
@@ -123,7 +128,8 @@ PR3 and PR2 respectively cover them.
 | User disabled between the status check and the commit | That one request completes. Accepted: no API disables users today | ADR-0005 |
 | Any other integrity violation (e.g. NOT NULL) | Propagates as 500, never disguised as 409 | Unit test, as in `RegisterServiceTest` |
 | Probing another user's account id | 404, indistinguishable from a missing id | Owner-scoped query |
-| Deleting a user who owns accounts | Rejected by the database | FK `ON DELETE RESTRICT` (proposed detail, ADR-0004) |
+| Deleting a user who owns accounts | Rejected by the database | FK `ON DELETE RESTRICT` (ADR-0004) |
+| User deleted between the status check and the insert | `fk_accounts_user` violation propagates as 500. Accepted: no API deletes users, and the deletion itself would be blocked once the user owns an account | `AccountServiceTest` (other violations propagate) |
 
 ## 6. PR plan
 
